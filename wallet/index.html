@@ -49,6 +49,8 @@
 <h1>Unlock wallet</h1>
 <label>Local password<input type="password" id="unlockPassword" autocomplete="off" maxlength="128"></label>
 <label>Original recovery passphrase, if set<input type="password" id="unlockPhrase" autocomplete="off" maxlength="128"></label>
+<label>Receiving index · optional<input id="selected" type="number" min="0" max="99999" placeholder="Use saved index"></label>
+<p>The original address is checked first. Record any other index you use with your backup.</p>
 <button type="button" id="unlock">Unlock on device</button>
 </div>
 <div id="open" hidden>

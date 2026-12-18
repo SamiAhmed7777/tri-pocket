@@ -115,7 +115,9 @@ action('save', async token => {
     if (token === epoch) await start();
 });
 action('unlock', async token => {
-    const request = unlock(record,el('unlockPassword').value,el('unlockPhrase').value);
+    if (!el('selected').validity.valid) throw Error('Use a whole index from 0 to 99999.');
+    const selected = el('selected').value === '' ? undefined : el('selected').valueAsNumber;
+    const request = unlock(record,el('unlockPassword').value,el('unlockPhrase').value,selected);
     el('unlockPassword').value = el('unlockPhrase').value = '';
     const result = await request;
     try {

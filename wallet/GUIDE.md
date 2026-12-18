@@ -21,12 +21,14 @@ worker updates must be trusted. JavaScript cannot guarantee memory erasure.
    locked and after two minutes unlocked. Clearing site data destroys local
    storage. The browser can also evict it. There is no password reset.
 3. In a second disposable profile select Restore from words. Supply the exact
-   12 or 24 English words, coin type, receiving index, known address, and
+   12, 15, 18, 21 or 24 English words, coin type, receiving index, known address, and
    optional original printable ASCII passphrase. The address must match. Record
    a new local password. The extra passphrase is needed on every unlock.
    Compare the full address before relying on any migration.
 
-Only BIP44 account 0, external chain 0, one selected receiving index and
+Unlock verifies the saved address first. Optionally select a different receiving
+index (0–99999). Record each one. Desktop scan limits may hide higher indexes.
+Only BIP44 account 0, external chain 0, one selected receiving index per unlock and
 compressed TRI P2PKH keys are supported. Classic Qt restore uses the current
 path and an empty passphrase. Its older RPC metadata may say 2222. Legacy 2222
 requires explicit compatible recovery software. Derivation tests do not prove

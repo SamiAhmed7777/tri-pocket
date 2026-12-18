@@ -1,5 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import {derive, generate} from '../wallet/keys.js';
+import {generateMnemonic} from '@scure/bip39';
+import {wordlist} from '@scure/bip39/wordlists/english';
 import assert from 'node:assert/strict';
 
 function run(file,input) {
@@ -10,6 +12,7 @@ function run(file,input) {
 const binaries = ['./interop/classic','./interop/target/debug/pocket-interop'];
 const examples = [generate(), ...binaries.map(file=>run(file,'generate\n'))];
 for (const words of examples) assert.equal(words.split(' ').length,24);
+for (const strength of [160,192,224]) examples.push(generateMnemonic(wordlist,strength));
 examples.push('abandon '.repeat(11)+'about');
 let checks = 0;
 for (const words of examples) {

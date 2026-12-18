@@ -34,6 +34,11 @@ test('Pocket wallet matches TRI7 and rejects wrong passphrase, checksum, path or
     const vault = await seal(words,'25th word',2222,2,vectors[1][3],pass);
     assert.equal((await unlock(vault,pass,'25th word')).address,vectors[1][3]);
     await assert.rejects(unlock(vault,pass,''));
+    await assert.rejects(unlock(vault,pass,'',0));
+    await assert.rejects(unlock(vault,pass,'25th word',-1));
+    const alternate = await unlock(vault,pass,'25th word',1);
+    assert.equal(alternate.path, "m/44'/2222'/0'/0/1");
+    alternate.key.fill(0);
     await assert.rejects(seal(words,'',2222,0,addr,pass),/mismatch/);
     await assert.rejects(seal(words,'',2223,1,addr,pass),/mismatch/);
     assert.throws(() => derive(words.replace('about','abandon'),'',2223,0));

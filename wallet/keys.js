@@ -21,7 +21,7 @@ export function scriptFor(address) {
 }
 
 export function derive(words, phrase, coin, index) {
-    if (typeof words !== 'string' || ![12,24].includes(words.split(' ').length) ||
+    if (typeof words !== 'string' || ![12,15,18,21,24].includes(words.split(' ').length) ||
         !/^[a-z]+( [a-z]+)*$/.test(words) || !validateMnemonic(words, wordlist))
         throw Error('Check the English words, spacing and checksum.');
     if (typeof phrase !== 'string' || !/^[ -~]{0,128}$/.test(phrase))
@@ -75,7 +75,7 @@ export async function seal(words, phrase, coin, index, expected, password) {
         return {version:1,salt,iv,data:new Uint8Array(data)};
     } finally { plain.fill(0); }
 }
-export async function unlock(record, password, phrase) {
+export async function unlock(record, password, phrase, selectedIndex) {
     let plain, leaf;
     try {
         if (record.version !== 1 || !(record.data instanceof Uint8Array) || record.data.length > 1024 ||
@@ -87,6 +87,10 @@ export async function unlock(record, password, phrase) {
         const {words,coin,index,expected} = JSON.parse(new TextDecoder().decode(plain));
         leaf = derive(words,phrase,coin,index);
         if (leaf.address !== expected) throw Error();
+        if (selectedIndex !== undefined && selectedIndex !== index) {
+            leaf.key.fill(0);
+            leaf = derive(words,phrase,coin,selectedIndex);
+        }
         return leaf;
     } catch {
         leaf?.key.fill(0);

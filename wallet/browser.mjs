@@ -78,6 +78,11 @@ try {
     await c.fill('#expected',publicAddress);
     await save(c,'abandon '.repeat(11)+'about');
     await open(c,publicAddress);
+    await c.click('#close');
+    await c.fill('#selected','1');
+    await open(c,'TBJZfB8YUHdo1iXSa1TRtoycL8rHAmiUPk');
+    await c.click('#close');
+    await open(c,publicAddress);
     await c.click('summary');
     await c.fill('#previous','0100000000e1f50501'+'55'.repeat(32)+'0000000000ffffffff0140420f00000000001976a914e52ad667f06016fd1e318eb99fed679aacbe300f88ac00000000');
     await c.fill('#destination','TDrHzzu8pwHh1i4p2UwCFcQi3ktsBXpDDy');
