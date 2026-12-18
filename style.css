@@ -37,3 +37,7 @@ button, select { min-height: 46px }
     main { padding-inline: 13px }
     nav button { font-size: 13px }
 }
+section details { margin: 12px 0 0; border-top: 1px solid #444e74 }
+section summary { padding: 12px 0; font-size: 14px }
+section code { display: block; overflow-wrap: anywhere; color: #e0e6ff }
+#recovery ul { padding-left: 20px; font-size: 14px; line-height: 1.7 }

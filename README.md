@@ -90,3 +90,18 @@ the exact origin and address and explicitly choose Share once. The top-level
 document receives a window message with type tri:address and address. A site
 can retain or spoof such a message. Never treat it as proof of identity,
 ownership, authorization or payment. No persistent grants or signing.
+
+## Offline recovery compatibility
+
+Open Recovery and choose Run offline check. Pocket derives the public BIP39
+example (eleven occurrences of abandon, then about) for the two TRI7 receiving
+paths. Indexes 0 and 1 use an empty passphrase. Index 2 uses the public test
+passphrase `25th word`. The six expected addresses come from
+[TRI7 seed_tests](https://github.com/SamiAhmed7777/tri7/blob/292cb41f92bf40fb81c95322b36ebed6ad7a3ff5/src/wallet.rs)
+and match the [Python SDK fixtures](https://github.com/SamiAhmed7777/triangles-sdk/blob/f8db142054fdfb8cd88d83825fb74a9e290252bd/python/test_triangles.py).
+
+The fixed test harness uses Web Crypto with Node native or browser Noble
+primitives. It returns a report only after every address matches. It accepts
+no wallet, mnemonic or user passphrase. It cannot check a personal backup,
+recover funds, verify wallet file compatibility or import keys. Never reuse
+this fixture code for private keys or send funds to public example addresses.

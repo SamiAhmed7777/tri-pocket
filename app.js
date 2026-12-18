@@ -1,3 +1,7 @@
+import { checkRecovery } from './recovery.js';
+import { secp256k1 } from '@noble/curves/secp256k1';
+import { sha256 } from '@noble/hashes/sha256';
+import { ripemd160 } from '@noble/hashes/ripemd160';
 import QRCode from 'qrcode';
 import { checkout, Contacts, prepareShare, stakeSummary } from './tools.js';
 import { inspect } from './verify.js';
@@ -14,7 +18,7 @@ function reset() {
 }
 const contacts = new Contacts();
 const views = { receive: 'request', exchange: 'trade', sale: 'register', people: 'book',
-    stake: 'staking', site: 'connect' };
+    stake: 'staking', recover: 'recovery', site: 'connect' };
 const extension = location.protocol === 'chrome-extension:' && globalThis.chrome?.runtime?.getManifest().permissions?.includes('scripting');
 el('site').hidden = !extension;
 function switchView(view) {
@@ -112,6 +116,31 @@ document.addEventListener('submit', async event => {
                 await grant.approve();
                 return 'Address sent to ' + grant.origin;
             })];
+        } else if (event.target === el('recovery')) {
+            const button = el('recovery').querySelector('button');
+            button.disabled = true;
+            button.textContent = 'Checking both paths…';
+            try {
+                const rows = await checkRecovery({
+                    compressed: key => secp256k1.getPublicKey(key, true),
+                    hash160: bytes => ripemd160(sha256(bytes))
+                });
+                const heading = document.createElement('strong');
+                heading.textContent = '6 of 6 public fixtures matched';
+                nodes = [heading, 'Test addresses only · Do not pay'];
+                for (const row of rows) {
+                    const detail = document.createElement('details');
+                    const summary = document.createElement('summary');
+                    summary.textContent = row.path + (row.passphrase ? ' · passphrase' : '');
+                    const address = document.createElement('code');
+                    address.textContent = row.address;
+                    detail.append(summary, address);
+                    nodes.push(detail);
+                }
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Run offline check';
+            }
         } else if (event.target === el('staking')) {
             const mode = el('mode').value;
             const stats = stakeSummary({

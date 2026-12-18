@@ -15,8 +15,20 @@
 <nav aria-label="Tools"><button aria-pressed="true" id="receive">TRI Pay</button><button aria-pressed="false" id="exchange">Exchange</button><button id="sale" aria-pressed="false">Register</button>
 <button id="people" aria-pressed="false">Contacts</button>
 <button id="stake" aria-pressed="false">Staking</button>
+<button id="recover" aria-pressed="false">Recovery</button>
 <button id="site" aria-pressed="false" hidden>Connect</button></nav>
 <p>Offline demo · Use public test data only.</p>
+<form id="recovery" hidden>
+<h1>Recovery check</h1>
+<p>Compare Pocket with six public TRI7 receiving addresses. This checks the software, not your backup.</p>
+<ul>
+<li>Current wallets · 2223</li>
+<li>Legacy wallets · 2222</li>
+<li>Two plain addresses and one with a test passphrase per path</li>
+</ul>
+<p>Built-in examples only. Never send funds to these addresses.</p>
+<button>Run offline check</button>
+</form>
 <form id="request" autocomplete="off">
 <h1>Request TRI</h1>
 <label>Public TRI address<input id="address" maxlength="64" placeholder="T…" spellcheck="false" autocapitalize="off" required></label>
