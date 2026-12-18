@@ -86,7 +86,7 @@ cpSync('LICENSE','dist/LICENSE');
 const signer = 'dist/wallet/';
 mkdirSync(signer, {recursive:true});
 const built = await build({entryPoints:['wallet/app.js'],outfile:signer+'app.js',
-    bundle:true, minify:true, platform:'browser', metafile:true});
+    bundle:true, minify:true, platform:'browser', metafile:true, define:{__TRI_CONNECTED__:'false'}});
 const libs = new Set(Object.keys(built.metafile.inputs)
     .filter(path => path.startsWith('node_modules/'))
     .map(path => path.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)[1]));
@@ -110,3 +110,24 @@ for (const file of files) signerDigest.update(file).update(readFileSync(signer +
 writeFileSync(signer+'sw.js','const VERSION = "' + signerDigest.digest('hex') +
     '", FILES = ' + JSON.stringify(files) + ';\n' + worker);
 cpSync('wallet/GUIDE.md', signer+'GUIDE.md');
+
+// Explicitly separate experimental connected build. A dedicated origin must
+// serve only the narrowly scoped public GET routes; do not expose wallet RPC.
+const connected = 'dist/wallet-connected/';
+cpSync(signer,connected,{recursive:true});
+await build({entryPoints:['wallet/app.js'],outfile:connected+'app.js',
+    bundle:true,minify:true,platform:'browser',define:{__TRI_CONNECTED__:'true'}});
+writeFileSync(connected+'index.html',read(signer+'index.html')
+    .replace("connect-src 'none'","connect-src 'self'")
+    .replace('Offline wallet','Connected wallet preview')
+    .replace('OFFLINE LAB','CONNECTED LAB')
+    .replace('Your offline wallet','Your connected wallet preview')
+    .replace('Offline · No chain data','Same-origin reported chain data'));
+writeFileSync(connected+'manifest.webmanifest',JSON.stringify({
+    ...JSON.parse(read(signer+'manifest.webmanifest')),
+    name:'TRI Pocket Connected Wallet Lab', short_name:'TRI Connected'
+},null,2));
+const connectedDigest=createHash('sha256').update(worker);
+for (const file of files) connectedDigest.update(file).update(readFileSync(connected+file));
+writeFileSync(connected+'sw.js','const VERSION = "'+connectedDigest.digest('hex')+
+    '", FILES = '+JSON.stringify(files)+';\n'+worker);

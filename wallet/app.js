@@ -1,12 +1,13 @@
 import QRCode from 'qrcode';
 import { generate, derive, seal, unlock } from './keys.js';
 import { discover, practice } from './spend.js';
+import { readChain } from './chain.js';
 import { uri, parseUri } from '../payments.js';
 
 const el = id => document.getElementById(id);
 const form = document.querySelector('form');
 const views = ['home','backup','setup','locked','open'];
-let record, leaf, expected, plan, timer, batch, epoch = 0, revision = 0;
+let record, leaf, expected, plan, timer, batch, chainRequest, chainTimer, epoch = 0, revision = 0;
 
 function storage(value) {
     return new Promise((resolve,reject) => {
@@ -191,6 +192,10 @@ action('applyLink', async token => {
     el('payLink').value = '';
 });
 function clearBatch() {
+    chainRequest?.abort();
+    chainRequest = undefined;
+    clearTimeout(chainTimer);
+    el('chainStatus').textContent = '';
     batch = undefined;
     el('practiceNotice').hidden = true;
     el('practice').textContent = 'Try a practice payment';
@@ -198,6 +203,37 @@ function clearBatch() {
     el('coins').replaceChildren();
     el('matches').hidden = el('max').disabled = true;
     el('totals').textContent = '';
+}
+if (__TRI_CONNECTED__) {
+    el('chainPanel').hidden = false;
+    action('refreshChain',async token => {
+        revision++;
+        cancelPlan();
+        clearBatch();
+        el('previous').value = '';
+        const controller = new AbortController();
+        chainRequest = controller;
+        el('chainStatus').textContent = 'Checking reported chain data…';
+        try {
+            const result = await readChain(leaf.address,{signal:controller.signal});
+            if (token !== epoch || chainRequest !== controller) return;
+            batch = result.batch;
+            el('chainStatus').textContent = result.balance + ' TRI reported · ' +
+                result.transactionCount + ' transactions · Indexed height ' + result.height + ' / ' + result.tip +
+                ' · Not a spendability or maturity guarantee.';
+            if (batch) renderOutputs();
+            chainTimer=setTimeout(()=>{
+                cancelPlan();
+                clearBatch();
+                el('chainStatus').textContent = 'Chain view expired. Refresh before signing.';
+            },60000);
+        } catch (e) {
+            if (token === epoch && chainRequest === controller) {
+                clearBatch();
+                throw Error('Chain view unavailable: '+e.message);
+            }
+        }
+    });
 }
 function selection() {
     return Array.from(el('coins').querySelectorAll('input:checked'), box => box.value);
@@ -249,7 +285,7 @@ function renderOutputs() {
         const body = document.createElement('span');
         const ref = document.createElement('code');
         ref.textContent = item.ref;
-        body.append(item.amount + ' TRI',ref);
+        body.append(item.amount + ' TRI' + (item.confirmations === undefined ? '' : ' · '+item.confirmations+' indexed confirmations'),ref);
         label.append(box,body);
         el('coins').append(label);
     }

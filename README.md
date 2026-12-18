@@ -15,6 +15,13 @@ connection or broadcast feature. CI compares compressed public keys from
 the pinned TRI7 and classic derivation modules with Pocket for current and
 legacy paths. These are module tests, not desktop import or payment tests.
 
+An additional `dist/wallet-connected` build uses a dedicated same-origin
+read-only chain service to discover inputs, show indexed balances and
+confirmations and prepare/sign transactions locally. It requires the
+staging REST contract in the guide; there is no transaction broadcast or
+independently verified mainnet settlement. Keep it isolated from the
+offline build, and use only disposable wallets.
+
 ## Try the tested build
 
 Download the TRI-Pocket-preview artifact from a successful

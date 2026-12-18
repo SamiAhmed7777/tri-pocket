@@ -58,7 +58,8 @@
 <button type="button" id="receiveTab" aria-pressed="true">Receive</button>
 <button type="button" id="sendTab" aria-pressed="false">Send</button>
 </nav>
-<p>Offline · No chain data · Locks after two minutes or when hidden.</p>
+<p id="mode">Offline · No chain data · Locks after two minutes or when hidden.</p>
+<div id="chainPanel" hidden><button type="button" id="refreshChain">Refresh chain view</button><p id="chainStatus" role="status"></p></div>
 <div id="receivePanel">
 <h1>Receive TRI</h1>
 <code id="path"></code><div id="qr"></div><code id="address"></code>
