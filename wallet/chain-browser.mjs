@@ -34,6 +34,7 @@ try {
     p.on('pageerror',e=>errors.push(e.message));
     p.on('request',r=>{if(new URL(r.url()).origin!==origin)errors.push('remote request');});
     await p.goto(origin+'/index.html');
+    assert(await p.locator('header img').evaluate(img=>img.complete && img.naturalWidth===256));
     await p.click('#restore');
     await p.fill('#seed',words);
     await p.fill('#expected',address);

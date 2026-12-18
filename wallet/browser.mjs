@@ -26,6 +26,7 @@ async function fresh(width) {
     p.on('request',r=>{ if (new URL(r.url()).origin !== origin) errors.push('remote request'); });
     await p.goto(origin+'/index.html');
     await p.getByText('Available offline').waitFor();
+    assert(await p.locator('header img').evaluate(img=>img.complete && img.naturalWidth===256));
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
     await p.context().setOffline(true);
     return p;

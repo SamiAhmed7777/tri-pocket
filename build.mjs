@@ -14,6 +14,8 @@ const html = read('index.html');
 const css = read('style.css');
 const js = read('dist/extension/app.js');
 writeFileSync('dist/extension/index.html', html);
+const brand = readFileSync('brand/triangles.png');
+writeFileSync('dist/extension/brand.png', brand);
 writeFileSync('dist/extension/style.css', css + '\nbody { width: 380px }\n');
 const icons = {};
 for (const size of [16, 32, 48, 128]) {
@@ -29,6 +31,8 @@ writeFileSync('dist/extension/manifest.json', JSON.stringify(manifest, null, 2))
 
 const hash = value => "'sha256-" + createHash('sha256').update(value).digest('base64') + "'";
 writeFileSync('dist/TRI-Pocket.html', html
+    .replace("img-src 'self'", 'img-src data:')
+    .replace('src="brand.png"', 'src="data:image/png;base64,'+brand.toString('base64')+'"')
     .replace("style-src 'self'", 'style-src ' + hash(css))
     .replace("script-src 'self'", 'script-src ' + hash(js))
     .replace('<link rel="stylesheet" href="style.css">', () => '<style>' + css + '</style>')
@@ -46,7 +50,7 @@ for (const name of packages) {
 writeFileSync('dist/extension/NOTICE.txt', notices);
 
 mkdirSync('dist/connect', { recursive: true });
-for (const file of ['index.html','style.css','app.js','NOTICE.txt',...Object.values(icons)])
+for (const file of ['index.html','style.css','app.js','NOTICE.txt','brand.png',...Object.values(icons)])
     cpSync('dist/extension/' + file, 'dist/connect/' + file);
 writeFileSync('dist/connect/manifest.json', JSON.stringify({
     ...manifest, name: 'TRI Pocket Connect Preview', permissions: ['activeTab', 'scripting']
@@ -69,12 +73,13 @@ writeFileSync(web + 'index.html', html
     .replace('</head>', '<link rel="manifest" href="manifest.webmanifest">\n' +
         '<link rel="apple-touch-icon" href="icon-192.png">\n<script src="offline.js" defer></script></head>')
     .replace('</header>', '</header><p id="offline" role="status">Preparing offline access…</p>'));
+writeFileSync(web + 'brand.png', brand);
 writeFileSync(web + 'style.css', css);
 writeFileSync(web + 'app.js', js);
 writeFileSync(web + 'NOTICE.txt', notices);
 cpSync('offline.js', web + 'offline.js');
 const files = ['index.html','style.css','app.js','offline.js','NOTICE.txt',
-    'manifest.webmanifest', ...webIcons.map(i => i.src)];
+    'manifest.webmanifest','brand.png', ...webIcons.map(i => i.src)];
 const worker = read('sw.js');
 const digest = createHash('sha256').update(worker);
 for (const file of files) digest.update(file).update(readFileSync(web + file));
@@ -100,6 +105,7 @@ writeFileSync(signer+'NOTICE.txt',licenses);
 for (const item of webIcons) cpSync(web+item.src,signer+item.src);
 cpSync('offline.js',signer+'offline.js');
 cpSync('wallet/index.html',signer+'index.html');
+writeFileSync(signer+'brand.png',brand);
 writeFileSync(signer+'style.css',css+'\n'+read('wallet/style.css'));
 writeFileSync(signer+'manifest.webmanifest',JSON.stringify({
     ...JSON.parse(read(web+'manifest.webmanifest')),
