@@ -4,6 +4,9 @@ Standalone offline companion for Cryptographic Triangles. **Public fixtures
 only. Never enter keys or recovery words. Do not pay preview invoices.**
 The companion cannot sign. A separate experimental wallet build can sign locally.
 
+The red triangle logo is the original Cryptographic Triangles artwork, shared
+with the classic wallet and TRI7. See [artwork provenance](brand/README.md).
+
 ## Separate mobile wallet lab
 
 See [wallet/GUIDE.md](wallet/GUIDE.md) before testing the separate `dist/wallet`

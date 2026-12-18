@@ -62,9 +62,10 @@ try {
         const page = await browser.newPage({ viewport: { width, height: 600 }, offline: true });
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
-        page.on('request', req => { if (!req.url().startsWith('file:')) errors.push(req.url()); });
+        page.on('request', req => { if (!req.url().startsWith('file:') && req.url() !== 'data:image/png;base64,'+readFileSync('brand/triangles.png').toString('base64')) errors.push(req.url()); });
         page.setDefaultTimeout(4000);
         await page.goto(pathToFileURL('dist/' + file).href);
+        assert(await page.locator('header img').evaluate(img=>img.complete && img.naturalWidth===256));
         await page.click('#recover');
         assert.equal(await page.locator('#recovery input, #recovery textarea').count(), 0);
         await page.click('#recovery button');
