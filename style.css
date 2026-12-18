@@ -1,0 +1,39 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #101429; color: #f7f7ff; font: 15px/1.45 system-ui, sans-serif }
+main { max-width: 440px; margin: auto; padding: 21px }
+header, nav { display: flex; align-items: center; gap: 10px }
+header { font-size: 21px; font-weight: 750; letter-spacing: -.6px }
+small { margin-left: auto; font-size: 10px; letter-spacing: 2px; color: #74f1cd }
+nav { margin-top: 22px; background: #212640; border-radius: 14px; padding: 4px }
+button, input, textarea { font: inherit; border-radius: 11px; border: 0; width: 100%; padding: 12px }
+button { cursor: pointer; font-weight: 700; color: #101429; background: #74f1cd }
+nav button { color: #c3c9ea; background: transparent }
+[aria-pressed=true] { background: #5348bf; color: white }
+input, textarea { background: #191e36; border: 1px solid #444e74; color: white; font-size: 16px; margin: 6px 0 17px }
+textarea { resize: vertical; height: 75px; display: block }
+::placeholder { color: #a0a8c5 }
+h1 { font-size: 26px; margin: 18px 0; letter-spacing: -.8px }
+p { color: #bdc6e1; font-size: 13px }
+section { background: #222842; border-radius: 16px; padding: 16px; margin-top: 15px; overflow-wrap: anywhere; white-space: pre-line }
+canvas { display: block; margin: 0 auto 15px; max-width: 100%; height: auto !important }
+:focus-visible { outline: 3px solid #ffd39a; outline-offset: 1px }
+nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px }
+nav button { padding: 11px 3px; font-size: 14px }
+button[hidden], form[hidden] { display: none }
+select { width: 100%; font: inherit; background: #191e36; color: white; padding: 12px; margin: 6px 0 14px; border-radius: 10px }
+.secondary { background: #363f67; color: white; margin-top: 9px }
+section button { margin-top: 14px }
+section strong { font-size: 21px; color: #74f1cd; display: block }
+section textarea { margin-bottom: 0 }
+#snapshot { height: 190px; font: 13px/1.5 monospace }
+details { margin: 0 0 18px } summary { cursor: pointer; color: #74f1cd }
+#offline { display: inline-block; color: #74f1cd; margin: 12px 0 0 }
+main { padding-bottom: max(24px, env(safe-area-inset-bottom)) }
+button, select { min-height: 46px }
+@media (min-width: 600px) {
+    main { margin: 28px auto; background: #151a32; border-radius: 24px; padding: 28px }
+}
+@media (max-width: 360px) {
+    main { padding-inline: 13px }
+    nav button { font-size: 13px }
+}

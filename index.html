@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101429">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>TRI Pocket</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+<header><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3L34 31H2ZM18 16L26 31H10Z" fill="none" stroke="#74f1cd" stroke-width="3" stroke-linejoin="round"/></svg> TRI Pocket <small>PREVIEW</small></header>
+<nav aria-label="Tools"><button aria-pressed="true" id="receive">TRI Pay</button><button aria-pressed="false" id="exchange">Exchange</button><button id="sale" aria-pressed="false">Register</button>
+<button id="people" aria-pressed="false">Contacts</button>
+<button id="stake" aria-pressed="false">Staking</button>
+<button id="site" aria-pressed="false" hidden>Connect</button></nav>
+<p>Offline demo · Use public test data only.</p>
+<form id="request" autocomplete="off">
+<h1>Request TRI</h1>
+<label>Public TRI address<input id="address" maxlength="64" placeholder="T…" spellcheck="false" autocapitalize="off" required></label>
+<label>Amount in TRI<input id="amount" inputmode="decimal" placeholder="0.000000" required></label>
+<button>Preview QR code</button>
+</form>
+<form id="register" hidden autocomplete="off">
+<h1>Point of sale</h1>
+<label>Receiving address<input id="merchant" placeholder="T…" spellcheck="false" required></label>
+<label>Prices in TRI · one per line<textarea id="prices" placeholder="1.25&#10;0.75" required></textarea></label>
+<button>Preview invoice</button>
+<button type="reset" class="secondary">Clear sale</button>
+</form>
+<form id="book" hidden autocomplete="off">
+<h1>Address book</h1>
+<label>Name<input id="label" maxlength="63" required></label>
+<label>Recipient address<input id="recipient" spellcheck="false" placeholder="T…"></label>
+<button>Review contact</button>
+<p>Contacts disappear when you close this preview. ENS requires a configured resolver.</p>
+<label>Saved contacts<select id="saved"><option value="">Choose a name</option></select></label>
+<button type="button" id="use">Use for QR request</button>
+<button type="button" class="secondary" id="forget">Remove contact</button>
+</form>
+<form id="staking" hidden autocomplete="off">
+<h1>Staking dashboard</h1>
+<p>Simulate a snapshot. No wallet connection.</p>
+<label>Status<select id="mode"><option value="on">Active</option><option value="idle">Idle</option><option value="off">Disabled</option></select></label>
+<label>Eligible weight<input id="weight" type="number" min="0" step="1" value="10" required></label>
+<label>Effective TRI-days<input id="days" inputmode="decimal" value="365" required></label>
+<details><summary>Example reward history</summary>
+<p>Net rewards only. Exclude returned principal.</p>
+<label>Reward rows (JSON)<textarea id="snapshot" spellcheck="false" maxlength="25000">[
+    {"id":"sample1","date":"2026-12-01","reward":"0.03"},
+    {"id":"sample2","date":"2026-12-02","reward":"0.02"}
+]</textarea></label></details>
+<button>Calculate preview</button>
+</form>
+<form id="connect" hidden autocomplete="off">
+<h1>Share once</h1>
+<p>The active HTTPS page and its scripts can keep the address. No signing or future access.</p>
+<label>Public test address<input id="publicAddress" spellcheck="false" required></label>
+<button>Review website</button>
+</form>
+<form id="trade" hidden autocomplete="off">
+<h1>Check trade terms</h1>
+<label>Signed offer<textarea id="offer" spellcheck="false" placeholder="SWAP/1 OFFER …" required></textarea></label>
+<label>Signed reply (optional)<textarea id="reply" spellcheck="false" placeholder="SWAP/1 ACCEPT …"></textarea></label>
+<button>Check signatures</button>
+</form>
+<section aria-live="polite" hidden></section>
+<p id="warning">Never enter recovery words or keys. No funds move here.</p>
+</main>
+</body>
+</html>

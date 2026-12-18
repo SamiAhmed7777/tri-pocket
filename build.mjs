@@ -1,0 +1,83 @@
+import { icon } from './icon.mjs';
+import { cpSync } from 'node:fs';
+import { build } from 'esbuild';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+mkdirSync('dist/extension', { recursive: true });
+const { metafile } = await build({
+    entryPoints: ['app.js'], outfile: 'dist/extension/app.js',
+    bundle: true, minify: true, metafile: true, platform: 'browser'
+});
+const read = path => readFileSync(path, 'utf8');
+const html = read('index.html');
+const css = read('style.css');
+const js = read('dist/extension/app.js');
+writeFileSync('dist/extension/index.html', html);
+writeFileSync('dist/extension/style.css', css + '\nbody { width: 380px }\n');
+const icons = {};
+for (const size of [16, 32, 48, 128]) {
+    icons[size] = 'icon-' + size + '.png';
+    writeFileSync('dist/extension/' + icons[size], icon(size));
+}
+const manifest = {
+    icons,
+    manifest_version: 3, name: 'TRI Pocket Preview', version: '0.3.0', minimum_chrome_version: '106',
+    action: { default_popup: 'index.html' }
+};
+writeFileSync('dist/extension/manifest.json', JSON.stringify(manifest, null, 2));
+
+const hash = value => "'sha256-" + createHash('sha256').update(value).digest('base64') + "'";
+writeFileSync('dist/TRI-Pocket.html', html
+    .replace("style-src 'self'", 'style-src ' + hash(css))
+    .replace("script-src 'self'", 'script-src ' + hash(js))
+    .replace('<link rel="stylesheet" href="style.css">', () => '<style>' + css + '</style>')
+    .replace('<script src="app.js" defer></script>', '')
+    .replace('</body>', () => '<script>' + js + '</script></body>'));
+
+const packages = new Set(Object.keys(metafile.inputs)
+    .filter(path => path.includes('node_modules/'))
+    .map(path => path.match(/.*node_modules\/((?:@[^/]+\/)?[^/]+)/)[1]));
+let notices = '';
+for (const name of packages) {
+    const dir = 'node_modules/' + name;
+    notices += name + '\n' + read(dir + '/' + readdirSync(dir).find(file => /^license(\.md)?$/i.test(file))) + '\n';
+}
+writeFileSync('dist/extension/NOTICE.txt', notices);
+
+mkdirSync('dist/connect', { recursive: true });
+for (const file of ['index.html','style.css','app.js','NOTICE.txt',...Object.values(icons)])
+    cpSync('dist/extension/' + file, 'dist/connect/' + file);
+writeFileSync('dist/connect/manifest.json', JSON.stringify({
+    ...manifest, name: 'TRI Pocket Connect Preview', permissions: ['activeTab', 'scripting']
+}, null, 2));
+
+const web = 'dist/web/';
+mkdirSync(web, { recursive: true });
+const webIcons = [192,512].map(size => {
+    const src = 'icon-' + size + '.png';
+    writeFileSync(web + src, icon(size));
+    return { src, sizes: size + 'x' + size, type: 'image/png' };
+});
+writeFileSync(web + 'manifest.webmanifest', JSON.stringify({
+    name: 'TRI Pocket Preview', short_name: 'TRI Pocket', id: './',
+    start_url: './index.html', scope: './', display: 'standalone',
+    theme_color: '#101429', background_color: '#101429', icons: webIcons
+}, null, 2));
+writeFileSync(web + 'index.html', html
+    .replace("default-src 'none';", "default-src 'none'; worker-src 'self'; manifest-src 'self';")
+    .replace('</head>', '<link rel="manifest" href="manifest.webmanifest">\n' +
+        '<link rel="apple-touch-icon" href="icon-192.png">\n<script src="offline.js" defer></script></head>')
+    .replace('</header>', '</header><p id="offline" role="status">Preparing offline access…</p>'));
+writeFileSync(web + 'style.css', css);
+writeFileSync(web + 'app.js', js);
+writeFileSync(web + 'NOTICE.txt', notices);
+cpSync('offline.js', web + 'offline.js');
+const files = ['index.html','style.css','app.js','offline.js','NOTICE.txt',
+    'manifest.webmanifest', ...webIcons.map(i => i.src)];
+const worker = read('sw.js');
+const digest = createHash('sha256').update(worker);
+for (const file of files) digest.update(file).update(readFileSync(web + file));
+writeFileSync(web + 'sw.js', 'const VERSION = "' + digest.digest('hex') +
+    '", FILES = ' + JSON.stringify(files) + ';\n' + worker);
+cpSync('LICENSE','dist/LICENSE');
