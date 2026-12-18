@@ -63,3 +63,27 @@ Approval creates timestamped SIGHASH_ALL signed hex. Anyone with these bytes
 can relay a valid spend. There is no automatic submission. No chain state,
 maturity, unspent status, current relay policy or fee sufficiency is verified.
 Do not use this lab for real transactions.
+
+### Connected preview (separate build)
+`dist/wallet-connected/` is a separate, experimental build that uses same-origin
+public GET routes. Keep the offline signer on its own origin; never serve these
+builds from the same origin. Use disposable wallets only. This preview does not
+broadcast, and does not demonstrate mainnet settlement or independent chain verification.
+A trusted staging service must provide:
+- `/rest/chaininfo` and `/rest/address/{address}/{balance,utxos,txids}` as TRI7 JSON.
+- `/rest/tx/{txid}.hex` as classic serialized TRI hex (text/plain).
+Keep wallet RPC, write methods, secrets and all other daemon endpoints private.
+The existing explorer public allowlist does not provide the raw-hex route; do
+not expose the daemon to compensate. This needs a dedicated read-only proxy
+and integration testing before any hosted rollout.
+
+Refresh reports an indexed balance, transaction count, and confirmations at
+the index height. It checks two chain/index anchors, validates parent txids
+and matching output scripts and amounts, and only offers outputs actually
+listed by the service. It rejects stale or incomplete indexes, inconsistent
+responses, and expired views. This is not an SPV proof, a guarantee that an
+output remains unspent, or proof of coinbase/stake maturity. Limits: 16
+previous transactions, 100 matching outputs, one derived address, six decimals.
+The user still selects inputs, reviews the fee, recipient and change, and signs
+locally. Signed bytes are not relayed. The offline build retains its
+network-disabled CSP.
