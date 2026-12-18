@@ -65,6 +65,16 @@ try {
         page.on('request', req => { if (!req.url().startsWith('file:')) errors.push(req.url()); });
         page.setDefaultTimeout(4000);
         await page.goto(pathToFileURL('dist/' + file).href);
+        await page.click('#recover');
+        assert.equal(await page.locator('#recovery input, #recovery textarea').count(), 0);
+        await page.click('#recovery button');
+        await page.getByText('6 of 6 public fixtures matched').waitFor();
+        assert.equal(await page.locator('section details').count(), 6);
+        await page.locator('section summary').last().click();
+        assert.equal(await page.locator('section code').last().innerText(), 'TSp4ApzLKoZ3SdHCHT6nTL6WP4Nhxdnpds');
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await page.click('#receive');
+        assert.equal(await page.locator('section details').count(), 0);
         await page.fill('#address', address(1n));
         await page.fill('#amount', '0.000001');
         await page.click('#request button');

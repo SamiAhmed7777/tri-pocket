@@ -43,6 +43,9 @@ try {
     await page.getByText('Available offline').waitFor();
     assert.equal(await page.inputValue('#address'), '');
     assert.equal(await page.locator('canvas').count(), 0);
+    await page.click('#recover');
+    await page.click('#recovery button');
+    await page.getByText('6 of 6 public fixtures matched').waitFor();
     await page.click('#stake');
     await page.click('#staking button');
     await page.getByText(/0.330000 TRI/).waitFor();
@@ -71,6 +74,9 @@ if (process.env.TRI_EXTENSION_TEST === '1') {
             await page.goto('chrome-extension://' + id + '/index.html');
             assert.equal(await page.evaluate(() => chrome.runtime.id), id);
             assert.equal(await page.isVisible('#site'), dir === 'connect');
+            await page.click('#recover', {timeout:5000});
+            await page.click('#recovery button');
+            await page.getByText('6 of 6 public fixtures matched').waitFor({timeout:5000});
             await page.click('#stake', { timeout: 5000 });
             await page.click('#staking button');
             await page.getByText(/0.330000 TRI/).waitFor({timeout:5000});
