@@ -17,7 +17,11 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
-    const url = event.request.url === scope ? new URL('index.html', scope).href : event.request.url;
+    // A fragment only identifies a position within the same static document.
+    // Keep query strings distinct and never cache arbitrary routes.
+    const resource = new URL(event.request.url);
+    resource.hash = '';
+    const url = resource.href === scope ? new URL('index.html', scope).href : resource.href;
     if (!assets.includes(url)) return;
     event.respondWith(caches.open(cacheName).then(async cache =>
         (await cache.match(url)) || Response.error()));

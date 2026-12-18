@@ -38,7 +38,8 @@ try {
     await page.context().setOffline(true);
     server.close();
     await page.goto(new URL(manifest.start_url, base).href + '#offline');
-    await page.reload();
+    const response = await page.reload();
+    assert.equal(response.fromServiceWorker(), true);
     await page.getByText('Available offline').waitFor();
     assert.equal(await page.inputValue('#address'), '');
     assert.equal(await page.locator('canvas').count(), 0);
