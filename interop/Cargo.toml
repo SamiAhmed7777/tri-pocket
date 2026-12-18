@@ -1,0 +1,15 @@
+[package]
+name = "pocket-interop"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "pocket-interop"
+path = "reference.rs"
+
+[dependencies]
+sha2 = "0.10"
+getrandom = "0.2"
+zeroize = "1"
+secp256k1 = "0.29"

@@ -1,0 +1,12 @@
+aside { padding: 13px 15px; border: 1px solid #805740; color: #ffdaac; background: #332531; border-radius: 12px; font-size: 14px }
+#message { color: #ffb6bf; margin: 15px 0; overflow-wrap: anywhere }
+[hidden] { display: none !important }
+ol { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; padding: 0; list-style-position: inside; font-size: 14px }
+li { background: #252c4d; padding: 8px 4px; border-radius: 5px }
+li::marker { color: #74f1cd; font-size: 11px }
+code { display: block; color: #74f1cd; margin: 12px 0 18px; overflow-wrap: anywhere; font-size: 16px }
+details { padding: 12px 0; border-top: 1px solid #444e74 }
+summary { font-size: 18px; font-weight: bold; padding: 8px 0 }
+textarea { height: 112px }
+button:disabled { opacity: .55 }
+@media(max-width: 395px) { ol { grid-template-columns: repeat(2,minmax(0,1fr)) } }

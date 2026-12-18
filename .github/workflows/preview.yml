@@ -21,6 +21,35 @@ jobs:
       - run: npm test
         env:
           TRI_EXTENSION_TEST: '1'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SamiAhmed7777/triangles_v5
+          ref: b11fdc4be8bb76ecc6412c73cb51e580cbceeda6
+          path: reference-classic
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/hdwallet.cpp
+            /src/hdwallet.h
+            /src/bip39_english.h
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SamiAhmed7777/tri7
+          ref: 292cb41f92bf40fb81c95322b36ebed6ad7a3ff5
+          path: reference-tri7
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/seed.rs
+            /Cargo.lock
+      - name: Compare Pocket with native wallet derivations
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecp256k1-dev libssl-dev
+          g++ -std=c++17 -Ireference-classic/src interop/classic.cpp reference-classic/src/hdwallet.cpp -lcrypto -lsecp256k1 -o interop/classic
+          cp reference-tri7/Cargo.lock interop/Cargo.lock
+          cargo build --manifest-path interop/Cargo.toml
+          node interop/compare.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TRI-Pocket-preview

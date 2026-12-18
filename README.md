@@ -2,7 +2,17 @@
 
 Standalone offline companion for Cryptographic Triangles. **Public fixtures
 only. Never enter keys or recovery words. Do not pay preview invoices.**
-This preview does not hold funds, sign, broadcast or settle transactions.
+The companion cannot sign. A separate experimental wallet build can sign locally.
+
+## Separate mobile wallet lab
+
+See [wallet/GUIDE.md](wallet/GUIDE.md) before testing the separate `dist/wallet`
+build. Use disposable phrases only. The wallet has its own isolated origin
+and no extension integration. It supports encrypted creation and restore,
+address QR display and manual one-input transaction signing. It has no chain
+connection or broadcast feature. CI compares compressed public keys from
+the pinned TRI7 and classic derivation modules with Pocket for current and
+legacy paths. These are module tests, not desktop import or payment tests.
 
 ## Try the tested build
 
