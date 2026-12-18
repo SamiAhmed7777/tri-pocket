@@ -1,2 +1,7 @@
 node_modules/
 dist/
+reference-classic/
+reference-tri7/
+interop/classic
+interop/target/
+interop/Cargo.lock

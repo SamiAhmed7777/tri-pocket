@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101429">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>TRI Pocket · Offline wallet</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+<script defer src="offline.js"></script>
+</head>
+<body><main>
+<header><img src="icon-192.png" alt="" width="40" height="40"> TRI Pocket <small>OFFLINE LAB</small></header>
+<p id="offline" role="status">Preparing offline access…</p>
+<aside>Experimental mainnet-format signer. Use disposable wallets only. Never enter an existing funded seed or send funds here.</aside>
+<div id="message" role="alert"></div>
+<form autocomplete="off" spellcheck="false" autocapitalize="off">
+<div id="home" hidden>
+<h1>Your offline wallet</h1>
+<p>Create a new 24-word English recovery phrase, or check a disposable backup against a known address.</p>
+<button type="button" id="create">Create wallet</button>
+<button type="button" class="secondary" id="restore">Restore from words</button>
+</div>
+<div id="backup" hidden>
+<h1>Write down all 24 words</h1>
+<p>Keep the order. Store the path and first address with your backup. No additional recovery passphrase is set.</p>
+<ol id="words"></ol>
+<code id="first"></code>
+<button type="button" id="recorded">Hide words and check backup</button>
+</div>
+<div id="setup" hidden>
+<h1 id="setupTitle">Check backup</h1>
+<label>English recovery words<textarea id="seed" maxlength="320" autocomplete="off"></textarea></label>
+<div id="paths" hidden>
+<label>Wallet type<select id="coin"><option value="2223">Current · 2223</option><option value="2222">Legacy · 2222</option></select></label>
+<label>Receiving index · 0 to 99999<input id="index" type="number" min="0" max="99999" value="0"></label>
+<label>Known address at this index<input id="expected" maxlength="34"></label>
+<label>Original recovery passphrase, if set<input type="password" id="phrase" autocomplete="off" maxlength="128"></label>
+<p>Use the exact original printable ASCII passphrase. You will need it each time you unlock.</p>
+</div>
+<label>New local password · 14 or more characters<input type="password" id="password" maxlength="128" autocomplete="new-password"></label>
+<label>Repeat local password<input type="password" id="repeat" maxlength="128" autocomplete="new-password"></label>
+<button type="button" id="save">Verify and encrypt</button>
+</div>
+<div id="locked" hidden>
+<h1>Unlock wallet</h1>
+<label>Local password<input type="password" id="unlockPassword" autocomplete="off" maxlength="128"></label>
+<label>Original recovery passphrase, if set<input type="password" id="unlockPhrase" autocomplete="off" maxlength="128"></label>
+<button type="button" id="unlock">Unlock on device</button>
+</div>
+<div id="open" hidden>
+<h1>Receive TRI</h1>
+<code id="path"></code><div id="qr"></div><code id="address"></code>
+<p>No network connection. Balance unavailable. Locks after two minutes or when hidden.</p>
+<details id="payment"><summary>Prepare offline spend</summary>
+<p>One standard P2PKH output only. Its existence, maturity and unspent status are unverified. No broadcast.</p>
+<label>Previous TRI transaction · raw hex<textarea id="previous" maxlength="200000"></textarea></label>
+<label>Output index<input id="vout" type="number" value="0" min="0"></label>
+<label>Recipient address<input id="destination" maxlength="34"></label>
+<label>Amount in TRI<input id="amount" inputmode="decimal" maxlength="15"></label>
+<button type="button" id="review">Review transaction</button>
+<div id="approval" hidden>
+<section id="terms"></section>
+<p>Signing authorizes a real spend if this input exists. Anyone with the signed hex can relay it.</p>
+<button type="button" id="sign">Approve and sign locally</button>
+</div>
+<div id="signed" hidden>
+<h2>Signed · Not sent</h2>
+<code id="txid"></code>
+<label>Signed transaction hex<textarea readonly id="hex"></textarea></label>
+</div>
+</details>
+</div>
+<button type="button" id="close" class="secondary" hidden>Lock</button>
+</form>
+</main></body></html>

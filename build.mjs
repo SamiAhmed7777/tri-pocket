@@ -81,3 +81,32 @@ for (const file of files) digest.update(file).update(readFileSync(web + file));
 writeFileSync(web + 'sw.js', 'const VERSION = "' + digest.digest('hex') +
     '", FILES = ' + JSON.stringify(files) + ';\n' + worker);
 cpSync('LICENSE','dist/LICENSE');
+
+// Separate origin and bundle for key handling. No bridge to Pocket Connect.
+const signer = 'dist/wallet/';
+mkdirSync(signer, {recursive:true});
+const built = await build({entryPoints:['wallet/app.js'],outfile:signer+'app.js',
+    bundle:true, minify:true, platform:'browser', metafile:true});
+const libs = new Set(Object.keys(built.metafile.inputs)
+    .filter(path => path.startsWith('node_modules/'))
+    .map(path => path.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)[1]));
+let licenses = read('LICENSE');
+for (const name of libs) {
+    const dir = 'node_modules/' + name;
+    licenses += '\n' + name + '\n' + read(dir + '/' +
+        readdirSync(dir).find(file => /^license(\.md)?$/i.test(file)));
+}
+writeFileSync(signer+'NOTICE.txt',licenses);
+for (const item of webIcons) cpSync(web+item.src,signer+item.src);
+cpSync('offline.js',signer+'offline.js');
+cpSync('wallet/index.html',signer+'index.html');
+writeFileSync(signer+'style.css',css+'\n'+read('wallet/style.css'));
+writeFileSync(signer+'manifest.webmanifest',JSON.stringify({
+    ...JSON.parse(read(web+'manifest.webmanifest')),
+    name:'TRI Pocket Offline Wallet Lab', short_name:'TRI Wallet Lab'
+},null,2));
+const signerDigest = createHash('sha256').update(worker);
+for (const file of files) signerDigest.update(file).update(readFileSync(signer + file));
+writeFileSync(signer+'sw.js','const VERSION = "' + signerDigest.digest('hex') +
+    '", FILES = ' + JSON.stringify(files) + ';\n' + worker);
+cpSync('wallet/GUIDE.md', signer+'GUIDE.md');
