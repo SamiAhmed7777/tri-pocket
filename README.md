@@ -105,3 +105,30 @@ primitives. It returns a report only after every address matches. It accepts
 no wallet, mnemonic or user passphrase. It cannot check a personal backup,
 recover funds, verify wallet file compatibility or import keys. Never reuse
 this fixture code for private keys or send funds to public example addresses.
+
+## Encrypted watch-only preview
+
+Choose **Watch → Fill public example** and set a unique disposable demo password
+of 12–128 characters. Unlock, load the example outputs and calculate the
+unverified snapshot. Lock now, switching tools, hiding the page, or two
+minutes of elapsed time clears the displayed address and snapshot. Background
+tabs may delay timers. Reopen Watch and unlock to remove the profile.
+
+One public address is saved per browser origin in IndexedDB. Each extension
+has separate storage. Prefer the extension or the web app on a dedicated
+test origin. Local HTML file storage varies by browser. Clearing site data,
+removing an extension or losing the password can make the profile inaccessible.
+There is no password reset. Session contacts remain separate.
+
+Version 1 uses Web Crypto PBKDF2-SHA256 (600,000 iterations, random 16-byte
+salt) and AES-256-GCM (random 12-byte IV, profile-specific authenticated
+context). It is for public test addresses only. It cannot protect against
+an untrusted page or device, recover private keys or guarantee memory erasure.
+Never use a wallet password, seed or private key.
+
+The optional snapshot accepts an array of up to 500 public test outputs in
+the TRI7 RestUtxo shape. Each row needs address, height, outputIndex, txid,
+script (lowercase P2PKH hex), and satoshis (integer millionths of TRI).
+Duplicate outpoints or mismatched destinations reject the whole snapshot.
+The app does not store output rows, contact a node or verify the chain.
+This total cannot establish a balance, spendability or payment settlement.

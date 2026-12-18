@@ -41,3 +41,7 @@ section details { margin: 12px 0 0; border-top: 1px solid #444e74 }
 section summary { padding: 12px 0; font-size: 14px }
 section code { display: block; overflow-wrap: anywhere; color: #e0e6ff }
 #recovery ul { padding-left: 20px; font-size: 14px; line-height: 1.7 }
+#watchPublic { display: block; overflow-wrap: anywhere; color: #74f1cd }
+#watchTotal { font-size: 17px; font-weight: 700; color: #74f1cd }
+#watchExample, #sampleRows { margin: 0 0 16px }
+#watchForm [hidden] { display: none }
