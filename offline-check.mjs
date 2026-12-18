@@ -1,3 +1,4 @@
+import { createProfile, reopenProfile } from './watch-browser.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -35,6 +36,7 @@ try {
     await page.fill('#amount','0.000001');
     await page.click('#request button');
     await page.waitForSelector('canvas');
+    await createProfile(page);
     await page.context().setOffline(true);
     server.close();
     await page.goto(new URL(manifest.start_url, base).href + '#offline');
@@ -49,6 +51,8 @@ try {
     await page.click('#stake');
     await page.click('#staking button');
     await page.getByText(/0.330000 TRI/).waitFor();
+    await reopenProfile(page);
+    console.log('Encrypted Watch reopened offline');
     assert.deepEqual(errors, []);
     console.log('Offline restart passed with loopback server stopped');
 } finally {
@@ -66,10 +70,11 @@ if (process.env.TRI_EXTENSION_TEST === '1') {
         const profile = mkdtempSync(join(tmpdir(),'pocket-'));
         let context;
         try {
-            context = await chromium.launchPersistentContext(profile, {
+            const launch = () => chromium.launchPersistentContext(profile, {
                 channel: 'chromium', headless: true,
                 args: ['--disable-extensions-except=' + path, '--load-extension=' + path]
             });
+            context = await launch();
             const page = await context.newPage();
             await page.goto('chrome-extension://' + id + '/index.html');
             assert.equal(await page.evaluate(() => chrome.runtime.id), id);
@@ -80,7 +85,13 @@ if (process.env.TRI_EXTENSION_TEST === '1') {
             await page.click('#stake', { timeout: 5000 });
             await page.click('#staking button');
             await page.getByText(/0.330000 TRI/).waitFor({timeout:5000});
-            console.log('Unpacked extension loaded:', dir);
+            await createProfile(page);
+            await context.close();
+            context = await launch();
+            const reopened = await context.newPage();
+            await reopened.goto('chrome-extension://' + id + '/index.html');
+            await reopenProfile(reopened);
+            console.log('Unpacked extension loaded and Watch passed browser restart:', dir);
         } finally {
             await context?.close();
             rmSync(profile,{recursive:true, force:true});

@@ -16,8 +16,33 @@
 <button id="people" aria-pressed="false">Contacts</button>
 <button id="stake" aria-pressed="false">Staking</button>
 <button id="recover" aria-pressed="false">Recovery</button>
+<button id="watch" aria-pressed="false">Watch</button>
 <button id="site" aria-pressed="false" hidden>Connect</button></nav>
 <p>Offline demo · Use public test data only.</p>
+<form id="watchForm" hidden autocomplete="off">
+<h1>Watch-only profile</h1>
+<p>Save one public test address in this browser. Use a new demo password. Never enter wallet secrets.</p>
+<p id="watchStatus" role="status"></p>
+<div id="watchAccess" hidden>
+<div id="watchNew">
+<label>Public TRI test address<input id="watchAddress" required maxlength="34" autocapitalize="off" spellcheck="false"></label>
+<button class="secondary" type="button" id="watchExample">Fill public example</button>
+</div>
+<label>Demo password · 12–128 characters<input id="watchPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+<label id="repeatLabel">Repeat demo password<input id="watchRepeat" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+<button id="watchSubmit">Save encrypted profile</button>
+</div>
+<div id="watchOpen" hidden>
+<code id="watchPublic"></code>
+<p>Offline only. The snapshot cannot verify ownership, confirmations or spendable funds.</p>
+<label>TRI7 output rows (JSON)<textarea id="watchRows" spellcheck="false" maxlength="200000"></textarea></label>
+<button type="button" id="sampleRows" class="secondary">Load example outputs</button>
+<button type="button" id="watchSum">Calculate snapshot</button>
+<p id="watchTotal" role="status"></p>
+<button type="button" id="watchLock">Lock now</button>
+<button type="button" class="secondary" id="watchRemove">Remove local profile</button>
+</div>
+</form>
 <form id="recovery" hidden>
 <h1>Recovery check</h1>
 <p>Compare Pocket with six public TRI7 receiving addresses. This checks the software, not your backup.</p>

@@ -1,3 +1,4 @@
+import { watchPanel } from './watch-ui.js';
 import { checkRecovery } from './recovery.js';
 import { secp256k1 } from '@noble/curves/secp256k1';
 import { sha256 } from '@noble/hashes/sha256';
@@ -17,11 +18,13 @@ function reset() {
     result.hidden = true;
 }
 const contacts = new Contacts();
-const views = { receive: 'request', exchange: 'trade', sale: 'register', people: 'book',
+const watch = watchPanel();
+const views = { watch: 'watchForm', receive: 'request', exchange: 'trade', sale: 'register', people: 'book',
     stake: 'staking', recover: 'recovery', site: 'connect' };
 const extension = location.protocol === 'chrome-extension:' && globalThis.chrome?.runtime?.getManifest().permissions?.includes('scripting');
 el('site').hidden = !extension;
 function switchView(view) {
+    watch(view === "watch");
     reset();
     for (const [button, form] of Object.entries(views)) {
         el(form).hidden = button !== view;
