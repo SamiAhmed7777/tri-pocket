@@ -9,7 +9,8 @@ The companion cannot sign. A separate experimental wallet build can sign locally
 See [wallet/GUIDE.md](wallet/GUIDE.md) before testing the separate `dist/wallet`
 build. Use disposable phrases only. The wallet has its own isolated origin
 and no extension integration. It supports encrypted creation and restore,
-address QR display and manual one-input transaction signing. It has no chain
+payment QR requests and offline signing with up to 16 inputs from one address.
+Choose Send → Try a practice payment to test the complete flow with synthetic outputs. It has no chain
 connection or broadcast feature. CI compares compressed public keys from
 the pinned TRI7 and classic derivation modules with Pocket for current and
 legacy paths. These are module tests, not desktop import or payment tests.

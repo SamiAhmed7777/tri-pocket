@@ -54,27 +54,53 @@
 <button type="button" id="unlock">Unlock on device</button>
 </div>
 <div id="open" hidden>
+<nav aria-label="Wallet">
+<button type="button" id="receiveTab" aria-pressed="true">Receive</button>
+<button type="button" id="sendTab" aria-pressed="false">Send</button>
+</nav>
+<p>Offline · No chain data · Locks after two minutes or when hidden.</p>
+<div id="receivePanel">
 <h1>Receive TRI</h1>
 <code id="path"></code><div id="qr"></div><code id="address"></code>
-<p>No network connection. Balance unavailable. Locks after two minutes or when hidden.</p>
-<details id="payment"><summary>Prepare offline spend</summary>
-<p>One standard P2PKH output only. Its existence, maturity and unspent status are unverified. No broadcast.</p>
-<label>Previous TRI transaction · raw hex<textarea id="previous" maxlength="200000"></textarea></label>
-<label>Output index<input id="vout" type="number" value="0" min="0"></label>
-<label>Recipient address<input id="destination" maxlength="34"></label>
-<label>Amount in TRI<input id="amount" inputmode="decimal" maxlength="15"></label>
+<label>Request amount in TRI<input id="requestAmount" inputmode="decimal" placeholder="0.000000" maxlength="15"></label>
+<button type="button" id="makeLink">Create payment QR</button>
+<div id="requestResult" hidden>
+<div id="requestQr"></div>
+<label>TRI Pay link<textarea id="requestLink" readonly></textarea></label>
+<button type="button" class="secondary" id="resetLink">Show address only</button>
+</div>
+</div>
+<div id="sendPanel" hidden>
+<h1>Prepare a payment</h1>
+<button type="button" id="practice" class="secondary">Try a practice payment</button>
+<aside id="practiceNotice" hidden>Practice only · These two outputs have no value. Select both to try sending 1.25 TRI.</aside>
+<h2>1 · Choose inputs</h2>
+<p>Paste previous TRI transactions, one hex string per line. Only matching outputs are shown. Check that they are mature and unspent separately.</p>
+<label>Raw transactions (skip for practice)<textarea id="previous" maxlength="3200000" placeholder="01000000…"></textarea></label>
+<button type="button" id="scan">Find my outputs</button>
+<div id="matches" hidden>
+<div id="coins"></div>
+<p id="totals" role="status"></p>
+</div>
+<h2>2 · Payment details</h2>
+<label>TRI Pay link (optional)<input id="payLink" maxlength="100" placeholder="Triangles:T…?amount=…"></label>
+<button type="button" id="applyLink" class="secondary">Fill from link</button>
+<label>Recipient address<input id="destination" maxlength="64" placeholder="T…"></label>
+<label>Amount in TRI<input id="amount" inputmode="decimal" maxlength="15" placeholder="0.000000"></label>
+<button type="button" id="max" class="secondary" disabled>Use maximum after fee</button>
 <button type="button" id="review">Review transaction</button>
 <div id="approval" hidden>
+<h2>3 · Confirm payment</h2>
 <section id="terms"></section>
 <p>Signing authorizes a real spend if this input exists. Anyone with the signed hex can relay it.</p>
 <button type="button" id="sign">Approve and sign locally</button>
 </div>
 <div id="signed" hidden>
-<h2>Signed · Not sent</h2>
+<h2 id="signedTitle">Signed · Not sent</h2>
 <code id="txid"></code>
 <label>Signed transaction hex<textarea readonly id="hex"></textarea></label>
 </div>
-</details>
+</div>
 </div>
 <button type="button" id="close" class="secondary" hidden>Lock</button>
 </form>

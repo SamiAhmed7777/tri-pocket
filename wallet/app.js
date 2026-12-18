@@ -1,11 +1,12 @@
 import QRCode from 'qrcode';
 import { generate, derive, seal, unlock } from './keys.js';
-import { review } from './spend.js';
+import { discover, practice } from './spend.js';
+import { uri, parseUri } from '../payments.js';
 
 const el = id => document.getElementById(id);
 const form = document.querySelector('form');
 const views = ['home','backup','setup','locked','open'];
-let record, leaf, expected, plan, timer, epoch = 0;
+let record, leaf, expected, plan, timer, batch, epoch = 0, revision = 0;
 
 function storage(value) {
     return new Promise((resolve,reject) => {
@@ -45,7 +46,9 @@ function clear() {
     cancelPlan();
     form.reset();
     for (const id of ['words','first','address','qr','path']) el(id).replaceChildren();
-    el('payment').open = false;
+    clearBatch();
+    resetRequest();
+    switchTab(false);
     show(null);
 }
 function error(message) {
@@ -76,7 +79,17 @@ function action(id, callback) {
     };
 }
 form.onsubmit = event => event.preventDefault();
-form.oninput = cancelPlan;
+form.oninput = event => {
+    revision++;
+    cancelPlan();
+    el('message').textContent = '';
+    const id = event.target.id;
+    if (id === 'previous') clearBatch();
+    if (id === 'requestAmount') resetRequest();
+    if (id === 'payLink') el('destination').value = el('amount').value = '';
+    if (id === 'destination' || id === 'amount') el('payLink').value = '';
+    if (event.target.type === 'checkbox') updateTotals();
+};
 action('create', () => {
     const words = generate();
     const first = derive(words,'',2223,0);
@@ -132,14 +145,134 @@ action('unlock', async token => {
         timer = setTimeout(start,120000);
     } finally { if (leaf !== result) result.key.fill(0); }
 });
+function switchTab(send) {
+    revision++;
+    cancelPlan();
+    el('receiveTab').setAttribute('aria-pressed',String(!send));
+    el('sendTab').setAttribute('aria-pressed',String(send));
+    el('receivePanel').hidden = send;
+    el('sendPanel').hidden = !send;
+    el('message').textContent = '';
+}
+el('receiveTab').onclick = () => switchTab(false);
+el('sendTab').onclick = () => switchTab(true);
+function resetRequest() {
+    el('qr').hidden = false;
+    el('requestQr').replaceChildren();
+    el('requestResult').hidden = true;
+    el('requestLink').value = '';
+}
+el('resetLink').onclick = () => {
+    revision++;
+    el('requestAmount').value = '';
+    resetRequest();
+};
+action('makeLink', async token => {
+    resetRequest();
+    const current = ++revision;
+    const link = await uri(leaf.address,el('requestAmount').value);
+    const qr = await QRCode.toCanvas(link,{width:224});
+    if (token !== epoch || current !== revision) return;
+    el('qr').hidden = true;
+    el('requestQr').replaceChildren(qr);
+    el('requestLink').value = link;
+    el('requestResult').hidden = false;
+    el('requestResult').scrollIntoView({block:'nearest'});
+});
+action('applyLink', async token => {
+    cancelPlan();
+    const current = ++revision;
+    el('destination').value = el('amount').value = '';
+    const {address,amount} = await parseUri(el('payLink').value);
+    if (token !== epoch || current !== revision) return;
+    if (address === leaf.address) throw Error('Use a different recipient.');
+    el('destination').value = address;
+    el('amount').value = amount;
+    el('payLink').value = '';
+});
+function clearBatch() {
+    batch = undefined;
+    el('practiceNotice').hidden = true;
+    el('practice').textContent = 'Try a practice payment';
+    el('previous').disabled = el('scan').disabled = false;
+    el('coins').replaceChildren();
+    el('matches').hidden = el('max').disabled = true;
+    el('totals').textContent = '';
+}
+function selection() {
+    return Array.from(el('coins').querySelectorAll('input:checked'), box => box.value);
+}
+function updateTotals() {
+    el('max').disabled = true;
+    const refs = selection();
+    if (!refs.length || refs.length > 16) {
+        el('totals').textContent = 'Choose 1–16 outputs, after checking them independently.';
+        return;
+    }
+    try {
+        const {input,fee,max} = batch.totals(refs);
+        el('max').disabled = !max;
+        el('totals').textContent = refs.length + ' selected · ' + input + ' TRI · Fee ' + fee +
+            ' TRI · ' + (max ? 'Maximum ' + max + ' TRI' : 'Insufficient for fee');
+    } catch (e) { el('totals').textContent = e.message; }
+}
+action('scan', () => {
+    cancelPlan();
+    clearBatch();
+    batch = discover(leaf.address,el('previous').value.trim().split(/\s+/));
+    renderOutputs();
+});
+action('practice', () => {
+    revision++;
+    cancelPlan();
+    const active = !el('practiceNotice').hidden;
+    if (!active && (el('previous').value || el('amount').value || el('destination').value || el('payLink').value) &&
+        !confirm('Clear the payment fields and start a practice payment?')) return;
+    clearBatch();
+    el('previous').value = el('payLink').value = el('destination').value = el('amount').value = '';
+    if (active) return;
+    batch = practice(leaf.address);
+    el('previous').disabled = el('scan').disabled = true;
+    el('practice').textContent = 'End practice';
+    el('practiceNotice').hidden = false;
+    const fixture = 'TDrHzzu8pwHh1i4p2UwCFcQi3ktsBXpDDy';
+    el('destination').value = leaf.address === fixture ? 'TWrw4PfBWQkanfBfEVrAhLkhjyJaMQLNE6' : fixture;
+    el('amount').value = '1.25';
+    renderOutputs();
+});
+function renderOutputs() {
+    for (const item of batch.outputs) {
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = item.ref;
+        const body = document.createElement('span');
+        const ref = document.createElement('code');
+        ref.textContent = item.ref;
+        body.append(item.amount + ' TRI',ref);
+        label.append(box,body);
+        el('coins').append(label);
+    }
+    el('matches').hidden = false;
+    updateTotals();
+}
+action('max', () => {
+    cancelPlan();
+    revision++;
+    el('payLink').value = '';
+    el('amount').value = batch.totals(selection()).max ?? '';
+});
 action('review', () => {
     cancelPlan();
-    plan = review(leaf,el('previous').value,el('vout').valueAsNumber,
-        el('destination').value,el('amount').value);
+    revision++;
+    if (el('payLink').value) throw Error('Apply or clear the payment link first.');
+    if (!batch) throw Error('Find and select your outputs first.');
+    plan = batch.review(leaf,selection(),el('destination').value,el('amount').value);
     el('terms').textContent = [
-        'Send ' + plan.amount + ' TRI', 'To ' + plan.recipient, 'Fee ' + plan.fee + ' TRI',
+        (el('practiceNotice').hidden ? 'Send ' : 'Practice only · Send ') + plan.amount + ' TRI', 'To ' + plan.recipient, 'Fee ' + plan.fee + ' TRI',
         'Change ' + plan.change + ' TRI to ' + plan.source,
-        'Input ' + plan.input + ' TRI', plan.outpoint,
+        'Total input ' + plan.input + ' TRI · ' + plan.outpoints.length + ' selected',
+        ...plan.outpoints,
         new Date(plan.time*1000).toISOString()
     ].join('\n');
     el('approval').hidden = false;
@@ -150,6 +283,7 @@ action('sign', () => {
     cancelPlan();
     if (!approved) throw Error('Review the transaction first.');
     const signed = approved.sign();
+    el('signedTitle').textContent = el('practiceNotice').hidden ? 'Signed · Not sent' : 'Practice signed · No funds moved';
     el('txid').textContent = signed.txid;
     el('hex').value = signed.raw;
     el('signed').hidden = false;
