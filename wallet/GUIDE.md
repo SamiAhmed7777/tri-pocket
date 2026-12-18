@@ -36,9 +36,30 @@ that desktop UIs discover every output. Do not replace an existing wallet or
 assume a seed covers non-HD, imported, change, or unrelated keys. No wallet.dat
 or WIF import, scanning, staking, live balances, or universal compatibility.
 
-Offline spend takes one complete version-1 previous transaction, a zero-based
-output index, recipient and amount. Review the outpoint, timestamp, fee
-(0.000100 TRI), and change back to the same address. Approval creates
-timestamped SIGHASH_ALL signed hex. Never share it unless you intend a spend.
-No chain state, maturity, conflict, current relay policy or fee sufficiency is
-verified. Do not use it for real transactions. There is no automatic submission.
+## Practice a payment
+
+With a disposable wallet unlocked, choose Send → Try a practice payment.
+Select both outputs. Review the 1.250000 TRI example, 0.000100 fee and
+0.249900 change. Approve locally to exercise the signer. The parent is
+deliberately invalid, so this creates no spendable transaction. End practice
+clears the fields. Practice and imported outputs cannot be combined.
+
+## Offline requests and signing
+
+Receive → Create payment QR encodes the unlocked address and a six-decimal
+TRI Pay amount. Send → Fill from link reads this format into editable fields.
+Check the full recipient and amount before signing. A link does not identify
+the recipient or prove ownership.
+
+Paste up to 16 complete version-1 previous transactions in hex, one per line.
+Find my outputs selects candidates by matching the unlocked P2PKH script.
+The app hides outputs spent within the batch. It does not check the blockchain.
+Select 1–16 outputs from this address. The maximum subtracts a conservative
+fee of 100 millionths per 1,000-byte band, reserving space for both outputs.
+Change goes to this same address. Review all input references, payment,
+timestamp, fee and change before approving. Edits invalidate review.
+
+Approval creates timestamped SIGHASH_ALL signed hex. Anyone with these bytes
+can relay a valid spend. There is no automatic submission. No chain state,
+maturity, unspent status, current relay policy or fee sufficiency is verified.
+Do not use this lab for real transactions.
