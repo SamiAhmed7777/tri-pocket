@@ -25,6 +25,12 @@ staging REST contract in the guide; there is no transaction broadcast or
 independently verified mainnet settlement. Keep it isolated from the
 offline build, and use only disposable wallets.
 
+The separate testnet-only lab exercises explicit submission and confirmation
+tracking against the classic REST contract on a dedicated loopback gateway.
+It uses a different address version and vault; no mainnet build can submit.
+See the [native daemon verification checklist](wallet/GUIDE.md#disposable-native-daemon-verification-for-hermes).
+Synthetic tests are not native daemon evidence.
+
 ## Try the tested build
 
 Download the TRI-Pocket-preview artifact from a successful

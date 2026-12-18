@@ -91,7 +91,7 @@ cpSync('LICENSE','dist/LICENSE');
 const signer = 'dist/wallet/';
 mkdirSync(signer, {recursive:true});
 const built = await build({entryPoints:['wallet/app.js'],outfile:signer+'app.js',
-    bundle:true, minify:true, platform:'browser', metafile:true, define:{__TRI_CONNECTED__:'false'}});
+    bundle:true, minify:true, platform:'browser', metafile:true, define:{__TRI_CONNECTED__:'false',__TRI_TESTNET__:'false'}});
 const libs = new Set(Object.keys(built.metafile.inputs)
     .filter(path => path.startsWith('node_modules/'))
     .map(path => path.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)/)[1]));
@@ -122,7 +122,7 @@ cpSync('wallet/GUIDE.md', signer+'GUIDE.md');
 const connected = 'dist/wallet-connected/';
 cpSync(signer,connected,{recursive:true});
 await build({entryPoints:['wallet/app.js'],outfile:connected+'app.js',
-    bundle:true,minify:true,platform:'browser',define:{__TRI_CONNECTED__:'true'}});
+    bundle:true,minify:true,platform:'browser',define:{__TRI_CONNECTED__:'true',__TRI_TESTNET__:'false'}});
 writeFileSync(connected+'index.html',read(signer+'index.html')
     .replace("connect-src 'none'","connect-src 'self'")
     .replace('Offline wallet','Connected wallet preview')
@@ -137,3 +137,36 @@ const connectedDigest=createHash('sha256').update(worker);
 for (const file of files) connectedDigest.update(file).update(readFileSync(connected+file));
 writeFileSync(connected+'sw.js','const VERSION = "'+connectedDigest.digest('hex')+
     '", FILES = '+JSON.stringify(files)+';\n'+worker);
+
+// Disposable testnet-only build; intentionally no service worker or PWA.
+const lab='dist/wallet-testnet/';
+mkdirSync(lab,{recursive:true});
+for(const file of ['NOTICE.txt','brand.png','style.css']) cpSync(signer+file,lab+file);
+await build({entryPoints:['wallet/app.js'],outfile:lab+'app.js',bundle:true,minify:true,
+    platform:'browser',define:{__TRI_CONNECTED__:'true',__TRI_TESTNET__:'true'}});
+writeFileSync(lab+'index.html',read(signer+'index.html')
+    .replace("connect-src 'none'","connect-src 'self'")
+    .replace("manifest-src 'self'; worker-src 'self';","manifest-src 'none'; worker-src 'none';")
+    .replace('Offline wallet','Testnet-only wallet lab')
+    .replace('OFFLINE LAB','TESTNET ONLY')
+    .replace('<link rel="manifest" href="manifest.webmanifest">','')
+    .replace('<link rel="apple-touch-icon" href="icon-192.png">','')
+    .replace('<script defer src="offline.js"></script>','')
+    .replace('<p id="offline" role="status">Preparing offline access…</p>','')
+    .replace('Experimental mainnet-format signer. Use disposable wallets only. Never enter an existing funded seed or send funds here.',
+        'Isolated TRI testnet only. Create a new disposable seed. Never enter a real wallet seed or use real funds.')
+    .replace('Your offline wallet','Your disposable testnet wallet')
+    .replace('<option value="2223">Current · 2223</option><option value="2222">Legacy · 2222</option>','<option value="1">Testnet lab · 1</option>')
+    .replace('Offline · No chain data','Node-reported testnet data')
+    .replace('<label>Request amount in TRI','<label hidden>Request amount in TRI')
+    .replace('id="makeLink"','id="makeLink" hidden')
+    .replace('id="practice"','id="practice" hidden')
+    .replace('<p>Paste previous TRI transactions, one hex string per line. Only matching outputs are shown. Check that they are mature and unspent separately.</p>','<p>Refresh chain view to discover testnet outputs. Check maturity separately.</p>')
+    .replace('<label>Raw transactions','<label hidden>Raw transactions')
+    .replace('id="scan"','id="scan" hidden')
+    .replace('<label>TRI Pay link','<label hidden>TRI Pay link')
+    .replace('id="applyLink"','id="applyLink" hidden')
+    .replace('placeholder="T…"','placeholder="m… or n…"')
+    .replace('Signing authorizes a real spend if this input exists. Anyone with the signed hex can relay it.',
+        'Signing prepares a testnet payment. Submit only after reviewing the recipient, amount and fee.'));
+cpSync('wallet/GUIDE.md',lab+'GUIDE.md');
