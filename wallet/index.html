@@ -100,6 +100,13 @@
 <h2 id="signedTitle">Signed · Not sent</h2>
 <code id="txid"></code>
 <label>Signed transaction hex<textarea readonly id="hex"></textarea></label>
+<button type="button" id="submitTx" hidden>Submit signed testnet payment</button>
+</div>
+<div id="receiptPanel" hidden>
+<h2>Testnet transaction status</h2>
+<label>Transaction ID<input id="receiptInput" maxlength="64" autocomplete="off"></label>
+<button type="button" id="checkReceipt" class="secondary">Check testnet status</button>
+<p id="receiptStatus" role="status"></p>
 </div>
 </div>
 </div>

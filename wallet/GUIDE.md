@@ -87,3 +87,59 @@ previous transactions, 100 matching outputs, one derived address, six decimals.
 The user still selects inputs, reviews the fee, recipient and change, and signs
 locally. Signed bytes are not relayed. The offline build retains its
 network-disabled CSP.
+
+## Testnet-only payment submission lab
+
+The separate `dist/wallet-testnet/` build is an experimental, local-only
+wallet for disposable TRI testnet coins. It uses classic testnet P2PKH version
+111 and the BIP44 test coin path `m/44'/1'/0'/0/index`, a distinct encrypted
+vault/AAD, and no PWA service worker. It cannot open mainnet profiles. It is
+not a Triangles mainnet recovery path or an approval to use live funds.
+Neither mainnet wallet build contains the relay code.
+
+Review and sign locally; only the separate “Submit signed testnet payment”
+button can send the approved bytes. The lab rechecks the chain and the
+exact inputs immediately before submitting to the classic
+`POST /rest/tx/send` response contract. It verifies the returned txid and
+never automatically retries. Status checks verify the raw txid, canonical
+block at the reported height, and stable tip. A 404 is unknown, not proof
+of rejection; a reorganization can reduce confirmations. Record the public
+txid to check it again after reopening the wallet. No signed bytes are
+persisted. Reported confirmations are not independent consensus proofs.
+
+### Disposable native daemon verification (for Hermes)
+
+The repository tests use an in-memory, synthetic classic REST service and
+independently check the signed transaction format/signature. They do NOT
+yet prove that a real daemon accepts, mines, or spends the transaction.
+
+1. Build/test the exact reviewed commit. Use a fresh classic TRI **testnet**
+   daemon and disposable data directory in a network-isolated VM or container
+   with loopback only and no access to production wallets or peers. Verify
+   the daemon is testnet, address indexing is enabled and the relevant raw
+   transactions are available. The classic source uses the same genesis hash
+   for its test and main chains; a genesis check alone is insufficient.
+   Never point the harness at mainnet, even if only using test credentials.
+2. Build Pocket with `npm ci --ignore-scripts --no-audit --no-fund` and
+   `npm run build`. Run the local test gateway only inside that isolated
+   environment:
+   `node wallet/testnet-gateway.mjs --isolated-testnet <daemon REST port>`.
+   It binds a random 127.0.0.1 port, checks the daemon's testnet identity and
+   only forwards the narrow public testnet REST routes. The flag is an
+   operator attestation, not a guarantee that the daemon has no external
+   peers. No remote hosting, no daemon credentials or wallet RPC in the app.
+3. Use a newly generated **disposable** testnet wallet and locally generated
+   test coins. Verify receipt after maturity, select a known unspent output,
+   review destination, amount and fee, sign, then explicitly submit once.
+   Confirm the native daemon accepts the exact txid and that the recipient
+   and change are correct. If native mining/funding is unavailable, report
+   the blocker rather than changing consensus or using mainnet.
+4. Observe native block inclusion and confirmation updates, restart the
+   daemon and wallet, look up the public txid, and exercise an isolated
+   reorg or missing transaction. Test bad network, unavailable index,
+   rejected or ambiguous submission, and stale inputs. Do not retry an
+   unknown submission automatically. Report the exact tested commit,
+   classic daemon version, synthetic/disposable test evidence and failures.
+   Never report keys, phrases, credentials or private logs.
+5. No real funds, production deployment, release, or claim of mainnet readiness
+   until native acceptance, recovery and security review are independently verified.

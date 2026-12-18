@@ -78,10 +78,10 @@ function parsePrevious(raw, mine, time) {
 }
 
 // Bind the review to parsed bytes. Never trust values supplied by a UI row.
-export function discover(address, transactions) {
+export function discover(address, transactions, network = 'main') {
     if (!Array.isArray(transactions) || !transactions.length || transactions.length > 16)
         throw Error('Provide 1–16 previous transactions.');
-    const mine = scriptFor(address);
+    const mine = scriptFor(address,network);
     const found = new Map(), used = new Set(), seen = new Set();
     const time = now();
     for (const raw of transactions) {
@@ -124,7 +124,7 @@ export function discover(address, transactions) {
         },
         review(leaf, refs, recipient, amount) {
             if (leaf.address !== address) throw Error('The active address changed.');
-            return prepare(leaf,select(refs),recipient,amount);
+            return prepare(leaf,select(refs),recipient,amount,network);
         }
     });
 }
@@ -136,10 +136,10 @@ export function review(leaf,raw,index,recipient,amount) {
     return batch.review(leaf,[item.ref],recipient,amount);
 }
 
-function prepare(leaf,{inputs,value,fee},recipient,amount) {
+function prepare(leaf,{inputs,value,fee},recipient,amount,network) {
     const time = now();
     if (recipient === leaf.address) throw Error('Use a different recipient.');
-    const mine = scriptFor(leaf.address), target = scriptFor(recipient);
+    const mine = scriptFor(leaf.address,network), target = scriptFor(recipient,network);
     if (typeof amount !== 'string' || !/^(0|[1-9][0-9]{0,6})(\.[0-9]{1,6})?$/.test(amount))
         throw Error('Use a positive TRI amount with at most six decimals.');
     const [whole, frac=''] = amount.split('.');

@@ -21,3 +21,5 @@ h2 { font-size: 18px; margin: 22px 0 12px }
 #applyLink, #max { margin: 0 0 14px }
 #requestResult { margin: 16px 0 }
 #requestLink { height: 90px }
+
+#receiptStatus { overflow-wrap: anywhere }

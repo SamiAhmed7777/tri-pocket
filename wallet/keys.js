@@ -8,25 +8,32 @@ import { concatBytes } from '@noble/hashes/utils';
 
 const base = createBase58check(sha256);
 const enc = new TextEncoder();
-const aad = enc.encode('TRI-Pocket/seed/mainnet/v1');
+const networkVersion = network => {
+    if (network === 'main') return 65;
+    if (network === 'test') return 111;
+    throw Error('Unsupported wallet network.');
+};
+const aad = network => enc.encode('TRI-Pocket/seed/'+(network === 'main' ? 'mainnet' : 'testnet')+'/v1');
 export const generate = () => generateMnemonic(wordlist, 256);
 
-export function scriptFor(address) {
-    if (typeof address !== 'string' || !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address))
+export function scriptFor(address, network = 'main') {
+    const version=networkVersion(network);
+    if (typeof address !== 'string' || !(network === 'main' ? /^T[1-9A-HJ-NP-Za-km-z]{33}$/ : /^[mn][1-9A-HJ-NP-Za-km-z]{25,34}$/).test(address))
         throw Error('Expected a TRI receiving address.');
     let raw;
     try { raw = base.decode(address); } catch { throw Error('Address checksum failed.'); }
-    if (raw.length !== 21 || raw[0] !== 65) throw Error('Wrong address network.');
+    if (raw.length !== 21 || raw[0] !== version) throw Error('Wrong address network.');
     return concatBytes(Uint8Array.of(0x76,0xa9,20), raw.slice(1), Uint8Array.of(0x88,0xac));
 }
 
-export function derive(words, phrase, coin, index) {
+export function derive(words, phrase, coin, index, network = 'main') {
+    const version=networkVersion(network);
     if (typeof words !== 'string' || ![12,15,18,21,24].includes(words.split(' ').length) ||
         !/^[a-z]+( [a-z]+)*$/.test(words) || !validateMnemonic(words, wordlist))
         throw Error('Check the English words, spacing and checksum.');
     if (typeof phrase !== 'string' || !/^[ -~]{0,128}$/.test(phrase))
         throw Error('Only exact printable ASCII passphrases are supported.');
-    if (![2223,2222].includes(coin) || !Number.isInteger(index) || index < 0 || index > 99999)
+    if (!(network === 'main' ? [2223,2222] : [1]).includes(coin) || !Number.isInteger(index) || index < 0 || index > 99999)
         throw Error('Unsupported receiving path.');
     const seed = mnemonicToSeedSync(words, phrase);
     let node;
@@ -39,7 +46,7 @@ export function derive(words, phrase, coin, index) {
             if (node.index !== step) throw Error('Unexpected derivation index.');
         }
         const publicKey = node.publicKey.slice();
-        const address = base.encode(concatBytes(Uint8Array.of(65), ripemd160(sha256(publicKey))));
+        const address = base.encode(concatBytes(Uint8Array.of(version), ripemd160(sha256(publicKey))));
         return {address, path: "m/44'/" + coin + "'/0'/0/" + index, publicKey,
             key: node.privateKey.slice()};
     } finally {
@@ -61,8 +68,8 @@ async function passwordKey(password, salt) {
 
 // Save only after verifying an independently supplied receiving address.
 // A recovery passphrase is needed again at unlock and is never saved.
-export async function seal(words, phrase, coin, index, expected, password) {
-    const leaf = derive(words, phrase, coin, index);
+export async function seal(words, phrase, coin, index, expected, password, network = 'main') {
+    const leaf = derive(words, phrase, coin, index, network);
     leaf.key.fill(0);
     if (leaf.address !== expected) throw Error('Address mismatch. Check words, passphrase, path and index.');
     if (password === words || password === phrase) throw Error('Use a separate local password.');
@@ -71,11 +78,12 @@ export async function seal(words, phrase, coin, index, expected, password) {
     const key = await passwordKey(password,salt);
     const plain = enc.encode(JSON.stringify({words,coin,index,expected}));
     try {
-        const data = await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData:aad},key,plain);
+        const data = await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData:aad(network)},key,plain);
         return {version:1,salt,iv,data:new Uint8Array(data)};
     } finally { plain.fill(0); }
 }
-export async function unlock(record, password, phrase, selectedIndex) {
+export async function unlock(record, password, phrase, selectedIndex, network = 'main') {
+    networkVersion(network);
     let plain, leaf;
     try {
         if (record.version !== 1 || !(record.data instanceof Uint8Array) || record.data.length > 1024 ||
@@ -83,13 +91,13 @@ export async function unlock(record, password, phrase, selectedIndex) {
             !(record.iv instanceof Uint8Array) || record.iv.length !== 12) throw Error();
         const key = await passwordKey(password,record.salt);
         plain = new Uint8Array(await crypto.subtle.decrypt(
-            {name:'AES-GCM',iv:record.iv,additionalData:aad},key,record.data));
+            {name:'AES-GCM',iv:record.iv,additionalData:aad(network)},key,record.data));
         const {words,coin,index,expected} = JSON.parse(new TextDecoder().decode(plain));
-        leaf = derive(words,phrase,coin,index);
+        leaf = derive(words,phrase,coin,index,network);
         if (leaf.address !== expected) throw Error();
         if (selectedIndex !== undefined && selectedIndex !== index) {
             leaf.key.fill(0);
-            leaf = derive(words,phrase,coin,selectedIndex);
+            leaf = derive(words,phrase,coin,selectedIndex,network);
         }
         return leaf;
     } catch {
