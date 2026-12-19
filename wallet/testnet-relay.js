@@ -102,7 +102,9 @@ export async function readReceipt(txid,options) {
         if(count>0) {
             const height=before[0]-count+1;
             const block=await read('/rest/blockhashbyheight/'+height);
-            check(validId(tx.blockhash) && block?.height===height && block.hash===tx.blockhash,
+            const blockHash=block?.hash ?? block?.blockhash;
+            check(validId(tx.blockhash) && blockHash===tx.blockhash &&
+                (block?.height===undefined || block.height===height),
                 'Transaction block is not verified at the reported height.');
             result={state:'confirmed',txid,confirmations:count,height};
         }

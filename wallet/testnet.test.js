@@ -87,6 +87,14 @@ test('receipt status verifies bytes, canonical block and reorg, never interprets
     l.d.set('/rest/tx/'+id,{txid:id,confirmations:3,blockhash:block});
     l.d.set('/rest/blockhashbyheight/98',{height:98,hash:block});
     assert.deepEqual(await readReceipt(id,l.options),{state:'confirmed',txid:id,confirmations:3,height:98});
+    // Classic TRI REST returns only {blockhash}; accept that shape too.
+    l.d.set('/rest/blockhashbyheight/98',{blockhash:block});
+    assert.deepEqual(await readReceipt(id,l.options),{state:'confirmed',txid:id,confirmations:3,height:98});
+    l.d.set('/rest/blockhashbyheight/98',{blockhash:'3'.repeat(64)});
+    await assert.rejects(readReceipt(id,l.options),/block is not verified/);
+    l.d.set('/rest/blockhashbyheight/98',{height:99,hash:block});
+    await assert.rejects(readReceipt(id,l.options),/block is not verified/);
+    l.d.set('/rest/blockhashbyheight/98',{height:98,hash:block});
     l.d.get('/rest/blockhashbyheight/98').hash='3'.repeat(64);
     await assert.rejects(readReceipt(id,l.options),/block is not verified/);
     l.d.set('/rest/tx/'+id,{txid:id,confirmations:0,blockhash:block});

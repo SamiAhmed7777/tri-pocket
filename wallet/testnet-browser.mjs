@@ -102,7 +102,7 @@ try {
     assert(await p.isHidden('#submitTx'));assert.equal(await p.inputValue('#hex'),'');
     await p.click('#checkReceipt');await p.getByText(/No verified block confirmation/).waitFor();
     values.set('/rest/tx/'+id,{txid:id,confirmations:3,blockhash:block});
-    values.set('/rest/blockhashbyheight/98',{height:98,hash:block});
+    values.set('/rest/blockhashbyheight/98',{blockhash:block});
     await p.click('#checkReceipt');await p.getByText(/3 testnet node-reported confirmation/).waitFor();
     // Restart and restore the public ID manually. Signed bytes never persist.
     await p.reload();await p.fill('#unlockPassword','disposable-test-only');await p.click('#unlock');
