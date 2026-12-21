@@ -104,6 +104,19 @@ async function anchoredTip(rpc, readAnchor, now, signal) {
     return { height, bestBlock, observedAt };
 }
 
+// Operator startup probe: read-only, no approvals, journal writes or relay.
+export function createClassicPreflight({ readAnchor, now = Date.now, ...options }) {
+    if (typeof readAnchor !== 'function') throw Error('A trusted Classic anchor is required.');
+    const rpc = privateRPC(options);
+    return async signal => {
+        const deadline = AbortSignal.timeout(5000);
+        const abort = signal ? AbortSignal.any([deadline, signal]) : deadline;
+        abort.throwIfAborted();
+        if (await rpc('getblockhash', [0], abort) !== genesis) throw Error('Primary Classic genesis is incorrect.');
+        return anchoredTip(rpc, readAnchor, now, abort);
+    };
+}
+
 // Read-only snapshot from the primary Classic operator node. The relay still
 // checks an independent tip before and after this read. This does not grant a
 // reservation or make a later send atomic with the snapshot.

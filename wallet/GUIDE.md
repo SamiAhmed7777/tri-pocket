@@ -291,3 +291,27 @@ mismatched tips, absent/reordered inputs and malformed data; the spend policy
 separately rejects reward outputs and pending spends and checks the exact fee.
 No browser bundle exposes the RPC. A patched Classic binary, independently
 trusted tip source, protected operator host and actual staging remain required.
+
+### Private operator startup check
+
+`wallet/private-operator-runtime.mjs` connects the private approval store and
+attempt journal to distinct Classic RPC endpoints. On a non-root service
+account, initialize the two databases once as described above, then put
+`operator.json` in a service-owned private directory. The file must be owned
+by that account, mode 0600, and not symlinked. It accepts these fields only:
+
+- `primary` and `validator`: each contains `port`, `username` and `password`.
+  Both ports are local loopback ports, must differ, and must use different
+  RPC passwords. The host operator must independently verify that the
+  validator is separately administered; two ports alone do not establish this.
+- `approvals` and `journal`: absolute paths to the distinct initialized
+  approval and attempt databases.
+- `maxFeeAtoms`: explicit positive atomic-unit fee limit as a decimal string.
+
+Run `node wallet/private-operator-runtime.mjs check /absolute/operator.json`
+to check store access and current agreement between the configured nodes.
+The command issues only read-only RPCs, never accepts a transaction, and
+does not certify staging, independence, address-index coverage, or release
+readiness. A trusted local host can import `openPrivateOperatorRuntime` to
+connect the operator after its own verified authentication and review
+ceremony. Never expose the returned trusted-host methods through a public API.
