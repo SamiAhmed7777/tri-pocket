@@ -208,3 +208,13 @@ the single send attempt, and returns an unknown outcome if Classic does not
 confirm the expected transaction ID. Do not wire it to a public service until
 spend validation, authorization, confirmation tracking and recovery have been
 verified. Tests inject a fake Classic process; they do not transmit on mainnet.
+
+`wallet/mainnet-spend-policy.mjs` binds the operator’s authenticated approval
+record to the submitted transaction. It validates exact signed bytes against
+the stored transaction ID, recipient, change, input order, and fee. It requires
+an authoritative Classic chain-and-mempool snapshot including the same tip,
+per-input script and atomic amount, pending-spend and reward flags, confirmations,
+and the native minimum relay fee. For this first candidate, reward outputs are
+not supported. An address-index response is **not** that snapshot. No browser
+can call this policy directly; host authentication, closure construction from
+the trusted approval store, native lookup and secure deployment remain separate.
