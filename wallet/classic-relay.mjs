@@ -104,10 +104,10 @@ async function anchoredTip(rpc, readAnchor, now, signal) {
     return { height, bestBlock, observedAt };
 }
 
-export function createClassicRelay({ verifySpend, journal, readAnchor, now = Date.now, ...options }) {
-    if (typeof verifySpend !== 'function' || typeof journal?.reserve !== 'function' ||
+export function createClassicRelay({ verifySpend, authorizeAttempt, journal, readAnchor, now = Date.now, ...options }) {
+    if (typeof verifySpend !== 'function' || typeof authorizeAttempt !== 'function' || typeof journal?.reserve !== 'function' ||
         typeof journal.markAccepted !== 'function' || typeof readAnchor !== 'function')
-        throw Error('A spend policy, durable journal and independent trusted tip are required.');
+        throw Error('A spend policy, attempt authorization, durable journal and independent trusted tip are required.');
     const rpc = privateRPC(options);
     const currentTip = signal => anchoredTip(rpc, readAnchor, now, signal);
     return Object.freeze({
@@ -136,6 +136,9 @@ export function createClassicRelay({ verifySpend, journal, readAnchor, now = Dat
                     const after = await currentTip(abort);
                     if (after.bestBlock !== before.bestBlock || after.height !== before.height ||
                         after.observedAt < before.observedAt) throw Error('Chain changed. Review the payment again.');
+                    abort.throwIfAborted();
+                    if (await authorizeAttempt({ approvalId, txid, bestBlock: after.bestBlock, signal: abort }) !== true)
+                        throw Error('Payment approval is no longer valid.');
                     abort.throwIfAborted();
                     // Persist the irreversible submit boundary before doing I/O. A crash
                     // after this point is ambiguous even if the request never reached Classic.

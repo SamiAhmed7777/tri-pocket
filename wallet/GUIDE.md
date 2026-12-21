@@ -257,3 +257,13 @@ not by itself establish independence. Do not point two ports at the same
 daemon. The relay rechecks local agreement after spend proof and before
 recording an attempt. A node reporting equal block and header counts is
 not sufficient. No independent endpoint or credentials have been set up.
+
+The private operator service accepts an approval ID and host-authenticated
+context rather than transaction bytes from a request. It loads the exact
+signed payment from an owner-scoped host approval store, binds it to the
+same authenticated session and expiry, and revalidates the record just
+before recording a send attempt. Receipt reads require the stored owner and
+a valid session. No HTTP route or browser integration is provided. The host
+still has to supply authenticated sessions, a trustworthy approval store and
+review ceremony, independently operated nodes, and authoritative native input
+evidence; these fixtures do not prove those systems are configured.
