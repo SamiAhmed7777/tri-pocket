@@ -33,6 +33,19 @@ export function assertNode(info){
     assert.equal(info?.testnet,true,'Refusing a non-testnet daemon.');
     assert.equal(info?.connections,0,'Refusing a daemon with peers.');
 }
+// Fixed categories from the pinned Classic wallet; never emit the native text.
+function fundingFailure(message){
+    if(typeof message!=='string'||message.length>512)return 'wallet-error';
+    switch(message.trim()){
+        case 'Insufficient funds': return 'insufficient-funds';
+        case 'Error: Transaction creation failed': return 'creation-failed';
+        case 'Error: The transaction was rejected.  This might happen if some of the coins in your wallet were already spent, such as if you used a copy of wallet.dat and coins were spent in the copy but not marked as spent here.':
+            return 'commit-rejected';
+        case 'Error: Wallet locked, unable to create transaction':
+        case 'Error: Wallet unlocked for staking only, unable to create transaction.': return 'wallet-unavailable';
+        default: return /^Error: This transaction requires a transaction fee of at least [0-9.]+ because of its amount, complexity, or use of recently received funds$/.test(message.trim())?'fee-required':'wallet-error';
+    }
+}
 // Use typed JSON-RPC rather than the standalone CLI's heuristic parsing:
 // a valid hex txid beginning with 6e351... can overflow as a JSON number.
 export function createFixtureRpc({port,password,request=fetch}){
@@ -52,7 +65,8 @@ export function createFixtureRpc({port,password,request=fetch}){
         if(!response.ok||payload?.id!=='pocket-fixture'||payload?.error!==null||!Object.hasOwn(payload,'result')){
             const code=payload?.id==='pocket-fixture'?payload?.error?.code:null;
             const detail=Number.isInteger(code)&&code>=-2147483648&&code<=2147483647?`, RPC ${code}`:'';
-            throw Error(`Native fixture RPC failed: ${name} (HTTP ${status}${detail})`);
+            const category=name==='sendtoaddress'&&code===-4?', '+fundingFailure(payload.error.message):'';
+            throw Error(`Native fixture RPC failed: ${name} (HTTP ${status}${detail}${category})`);
         }
         return payload.result;
     };

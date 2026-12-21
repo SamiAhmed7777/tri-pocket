@@ -23,3 +23,16 @@ test('fixture RPC does not echo invalid JSON, mismatched error envelopes or nonn
         await assert.rejects(rpc('sendtoaddress'),{message:`Native fixture RPC failed: sendtoaddress (${detail})`});
     }
 });
+
+test('fixture funding returns fixed wallet error categories without printing wallet messages', async () => {
+    for(const [message,category] of [
+        ['Insufficient funds','insufficient-funds'],
+        ['Error: Transaction creation failed  ','creation-failed'],
+        ['Error: This transaction requires a transaction fee of at least 9.999999 because of its amount, complexity, or use of recently received funds','fee-required'],
+        ['private wallet detail','wallet-error']
+    ]){
+        const rpc=createFixtureRpc({port:19349,password:'fixture',request:async()=>
+            Response.json({id:'pocket-fixture',error:{code:-4,message}},{status:500})});
+        await assert.rejects(rpc('sendtoaddress'),{message:`Native fixture RPC failed: sendtoaddress (HTTP 500, RPC -4, ${category})`});
+    }
+});
