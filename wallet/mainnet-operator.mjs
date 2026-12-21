@@ -1,5 +1,5 @@
-// Operator-side orchestration only; no listener, session middleware or approval store is installed.
-// authenticate/readApproval must be supplied by the trusted host, never by request data.
+// Operator-side orchestration only; no listener or authentication middleware is installed.
+// The trusted host supplies authenticate/readApproval, never request data.
 import { createClassicOutpointReader, createClassicReceiptReader, createClassicRelay } from './classic-relay.mjs';
 import { createSpendPolicy } from './mainnet-spend-policy.mjs';
 import { validApprovalId } from './submission-journal.mjs';

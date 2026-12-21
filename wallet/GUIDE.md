@@ -263,13 +263,28 @@ context rather than transaction bytes from a request. It loads the exact
 signed payment from an owner-scoped host approval store, binds it to the
 same authenticated session and expiry, and revalidates the record just
 before recording a send attempt. Receipt reads require the stored owner and
-a valid session. No HTTP route or browser integration is provided. The host
-still has to supply authenticated sessions, a trustworthy approval store and
-review ceremony, independently operated nodes, and authoritative native input
-evidence; these fixtures do not prove those systems are configured.
+a valid session. No HTTP route or browser integration is provided.
+
+For a private Unix operator host, `wallet/operator-approval-store.mjs` provides
+the two callbacks, backed by a local SQLite database. Initialize it once in a
+service-owned private directory, separate from the attempt journal. Do not
+copy these databases onto shared storage or restore older copies to a live
+operator. The host must authenticate an owner independently before calling
+`issueSession`, keep the returned credential secret and out of logs/URLs, and
+record only the exact transaction explicitly approved by that owner with
+`authorizePayment`. These two functions are trusted-host operations, not
+remote endpoints. Credentials, approval IDs and session bindings are issued
+by the store; a different session cannot submit the owner's payment. The
+approval expires at the earlier of session expiry and two minutes. Call
+`scrubExpired` on a private host timer so stored signed bytes are not kept
+between requests; receipt ownership remains after the bytes are removed.
+Treat the database and its journal files as sensitive and exclude them from
+ordinary backups. SQLite row scrubbing is not media sanitization. The store
+does not establish identity, add the review ceremony, configure either
+validator, or demonstrate private deployment.
 
 The operator's default input provider uses Classic's opt-in
-`getoutpointsnapshot` (Classic TRI draft #55), over the private authenticated
+`getoutpointsnapshot` (Classic TRI #55), over the private authenticated
 loopback RPC already configured for the operator. This is not an independent
 tip source and does not reserve an output. It rejects wrong networks,
 mismatched tips, absent/reordered inputs and malformed data; the spend policy

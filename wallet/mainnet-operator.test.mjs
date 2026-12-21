@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { scriptFor } from './keys.js';
 import { createMainnetOperator } from './mainnet-operator.mjs';
+import { initializeOperatorApprovalStore, openOperatorApprovalStore } from './operator-approval-store.mjs';
 import { initializeSubmissionJournal, openSubmissionJournal } from './submission-journal.mjs';
 
 const approvalId = '12'.repeat(16), bestBlock = 'a'.repeat(64), time = 1_760_000_000;
@@ -28,6 +29,8 @@ function fixture(t, flags = {}) {
     const journal = openSubmissionJournal(file);
     t.after(() => { journal.close(); rmSync(dir, { recursive: true, force: true }); });
     const methods = [];
+    const review = { approvalId, txid, bestBlock, time, source, recipient, amount: '0.700000', change: '0.299900',
+        fee: '0.000100', outpoints: [outpoint] };
     let reads = 0, auth = 0;
     const operator = createMainnetOperator({ port: 19121, username: 'lab', password: 'disposable-test-value-not-a-secret',
         now: () => time * 1000 + 1000, maxFeeAtoms: '200', journal,
@@ -45,6 +48,7 @@ function fixture(t, flags = {}) {
                 review: { approvalId, txid, bestBlock, time, source, recipient, amount: '0.700000', change: '0.299900',
                     fee: flags.changed && reads > 1 ? '0.000101' : '0.000100', outpoints: [outpoint] } };
         },
+        ...(flags.store && { authenticate: flags.store.authenticate, readApproval: flags.store.readApproval }),
         readAnchor: async () => ({ chain: 'main', height: 100, bestBlock, observedAt: time * 1000 + 1000 }),
         request: async (_url, { body }) => {
             const { id, method, params } = JSON.parse(body);
@@ -68,7 +72,7 @@ function fixture(t, flags = {}) {
             return Response.json({ id, error: null, result: txid });
         }
     });
-    return { operator, journal, methods };
+    return { operator, journal, methods, review };
 }
 
 test('operator submits only stored signed bytes after revalidating the same authenticated approval', async t => {
@@ -101,4 +105,54 @@ test('native pending spend or unavailable snapshot blocks the journal and send',
         assert.equal(journal.read(approvalId), null);
         assert.equal(methods.includes('sendrawtransaction'), false);
     }
+});
+
+
+test('private host store scopes exact bytes to a session, persists ownership, and expires approval material', async t => {
+    const directory = mkdtempSync(join(tmpdir(), 'pocket-private-approval-'));
+    let store;
+    t.after(() => { store?.close(); rmSync(directory, { recursive: true, force: true }); });
+    const filename = join(directory, 'approvals.sqlite');
+    let wallTime = time * 1000;
+    const open = () => openOperatorApprovalStore(filename, { now: () => wallTime });
+    initializeOperatorApprovalStore(filename);
+    assert.throws(() => initializeOperatorApprovalStore(filename));
+    chmodSync(filename, 0o644);
+    assert.throws(open, /private local Pocket/);
+    chmodSync(filename, 0o600);
+    symlinkSync(filename, join(directory, 'linked.sqlite'));
+    assert.throws(() => openOperatorApprovalStore(join(directory, 'linked.sqlite')), /private local Pocket/);
+    store = open();
+
+    const revokedSession = store.issueSession('owner');
+    store.revokeSession(revokedSession);
+    assert.equal(store.authenticate({ credential: revokedSession }), null);
+    const owner = store.issueSession('owner'), otherSession = store.issueSession('owner'), other = store.issueSession('guest');
+    const { operator, journal, methods, review } = fixture(t, { store });
+    assert.throws(() => store.authorizePayment({ credential: revokedSession, hex: raw.toString('hex'), review }));
+    const id = store.authorizePayment({ credential: owner, hex: raw.toString('hex'), review });
+    const revoked = store.authorizePayment({ credential: owner, hex: raw.toString('hex'), review });
+    store.revokePayment(revoked, 'owner');
+    for (const [approval, credential] of [[id, other], [id, otherSession], [revoked, owner]]) {
+        await assert.rejects(operator.submit(approval, credential), /authorized Pocket approval/);
+        assert.equal(journal.read(approval), null);
+    }
+    assert.deepEqual(methods, []);
+    assert.deepEqual(await operator.submit(id, owner), { state: 'accepted', txid });
+    assert.equal(methods.filter(x => x === 'sendrawtransaction').length, 1);
+    await assert.rejects(operator.submit(id, owner));
+    assert.equal(methods.filter(x => x === 'sendrawtransaction').length, 1);
+
+    store.close();
+    store = undefined;
+    wallTime += 121000;
+    store = open();
+    store.scrubExpired();
+    assert.deepEqual(Object.keys(store.readApproval({ approvalId: id, principal: 'owner' })).sort(),
+        ['approvalId', 'binding', 'owner', 'state']);
+    assert.equal(store.readApproval({ approvalId: id, principal: 'guest' }), null);
+    const recovered = fixture(t, { store });
+    await assert.rejects(recovered.operator.submit(id, owner), /authorized Pocket approval/);
+    assert.equal(recovered.journal.read(id), null);
+    assert.deepEqual(recovered.methods, []);
 });
