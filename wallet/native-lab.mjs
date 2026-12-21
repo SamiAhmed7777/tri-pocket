@@ -44,9 +44,15 @@ export function createFixtureRpc({port,password,request=fetch}){
             body:JSON.stringify({jsonrpc:'1.0',id:'pocket-fixture',method,params}),
             signal:AbortSignal.timeout(300000)
         });
-        const payload=await response.json();
+        // Never print native messages, request parameters, auth, or response bodies.
+        const name=typeof method==='string'&&/^[a-z0-9_]{1,64}$/.test(method)?method:'unknown';
+        const status=Number.isInteger(response.status)&&response.status>=100&&response.status<=599?response.status:'unknown';
+        let payload;
+        try{payload=await response.json();}catch{throw Error(`Native fixture RPC failed: ${name} (HTTP ${status}, invalid JSON)`);}
         if(!response.ok||payload?.id!=='pocket-fixture'||payload?.error!==null||!Object.hasOwn(payload,'result')){
-            throw Error('Native fixture RPC failed: '+method);
+            const code=payload?.id==='pocket-fixture'?payload?.error?.code:null;
+            const detail=Number.isInteger(code)&&code>=-2147483648&&code<=2147483647?`, RPC ${code}`:'';
+            throw Error(`Native fixture RPC failed: ${name} (HTTP ${status}${detail})`);
         }
         return payload.result;
     };
