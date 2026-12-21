@@ -198,3 +198,13 @@ It cannot publish or relay transactions, guarantee mainnet spendability, or
 prove chain consensus. Keep disposable profiles; live-funds readiness remains
 separate. Confirm exact node versions, REST configuration, compatible index
 data, capacity and operational access controls before any rollout.
+
+The separate operator-side `wallet/classic-relay.mjs` transport can hand
+signed bytes to Classic’s private JSON-RPC interface. It has no listener,
+browser controls, generic RPC forwarding, or default spend policy. The caller
+must provide an independently reviewed spend policy bound to the exact bytes
+and current Classic mainnet tip. It checks the tip again immediately before
+the single send attempt, and returns an unknown outcome if Classic does not
+confirm the expected transaction ID. Do not wire it to a public service until
+spend validation, authorization, confirmation tracking and recovery have been
+verified. Tests inject a fake Classic process; they do not transmit on mainnet.
