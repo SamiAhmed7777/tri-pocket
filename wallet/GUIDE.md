@@ -181,18 +181,21 @@ network and ambiguous submission, which remain separate mock evidence).
 ## Mainnet connected-wallet staging gateway
 
 `wallet/chain-gateway.mjs` implements the read-only dependency above. Run it
-with Node 24 on a private staging host with a loopback TRI7 REST index and a
-separate loopback Classic REST node:
+with Node 24 on a private staging host with a separately supplied loopback
+read-only address-index adapter and a loopback Classic REST node. Stock TRI7's
+JSON-RPC listener is not this adapter: it does not serve the required GET
+routes. Do not point the index port there. No validated stock-node staging
+configuration is shipped by this PR:
 
 ```sh
-node wallet/chain-gateway.mjs <TRI7 REST port> <Classic REST port> <staging listen port>
+node wallet/chain-gateway.mjs <address-index adapter port> <Classic REST port> <staging listen port>
 ```
 
 The gateway binds to loopback only. Route the allowed `/rest/` paths from a
 dedicated staging origin serving only `dist/wallet-connected/`. Never expose
 either daemon, mount wallet folders together, or log address lookups. The
 gateway accepts only GET for chain identity, address data and hash-checked
-parent hex. It checks that both local nodes report mainnet and agree on the
+parent hex. It checks that the address-index adapter and Classic report mainnet and agree on the
 tip before answering, and rejects evidence if the tip changes during a read.
 It cannot publish or relay transactions, guarantee mainnet spendability, or
 prove chain consensus. Keep disposable profiles; live-funds readiness remains
