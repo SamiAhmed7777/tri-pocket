@@ -1,7 +1,6 @@
 // Local acceptance controller. Never connect to an existing daemon or wallet.
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, writeFile, rm, realpath, stat, readFile } from 'node:fs/promises';
 import { networkInterfaces, tmpdir } from 'node:os';
@@ -9,7 +8,6 @@ import { join, isAbsolute } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
-const exec = promisify(execFile);
 const hash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 
 export function assertLoopback(interfaces, names) {
@@ -34,6 +32,24 @@ export function assertNode(info){
     assert.equal(info?.testnet,true,'Refusing a non-testnet daemon.');
     assert.equal(info?.connections,0,'Refusing a daemon with peers.');
 }
+// Use typed JSON-RPC rather than the standalone CLI's heuristic parsing:
+// a valid hex txid beginning with 6e351... can overflow as a JSON number.
+export function createFixtureRpc({port,password,request=fetch}){
+    assert(Number.isInteger(port)&&port>0&&port<=65535);
+    const authorization='Basic '+Buffer.from('lab:'+password).toString('base64');
+    return async (method,...params)=>{
+        const response=await request('http://127.0.0.1:'+port+'/',{
+            method:'POST',redirect:'error',headers:{Authorization:authorization,'Content-Type':'application/json'},
+            body:JSON.stringify({jsonrpc:'1.0',id:'pocket-fixture',method,params}),
+            signal:AbortSignal.timeout(300000)
+        });
+        const payload=await response.json();
+        if(!response.ok||payload?.id!=='pocket-fixture'||payload?.error!==null||!Object.hasOwn(payload,'result')){
+            throw Error('Native fixture RPC failed: '+method);
+        }
+        return payload.result;
+    };
+}
 export async function createNativeLab({daemon,cli}) {
     await assertIsolation();
     for(const binary of [daemon,cli]) {
@@ -49,12 +65,7 @@ export async function createNativeLab({daemon,cli}) {
     const common=[`-datadir=${dir}`,`-conf=${conf}`,'-testnet=1','-isolatedtestnet=1',`-rpcport=${port}`];
     const flags=['-daemon=0','-server=1','-rpcbind=127.0.0.1','-notor=1','-recovery-mode=1','-i2p=0','-listen=0','-upnp=0','-nobootstrap=1','-snapshot=0','-staking=0','-keypool=50','-txindex=1','-noseedurl=1','-onionseed=0','-dnsseed=0','-rest=1','-restratelimit=0'];
     let child;
-    async function rpc(method,...args){
-        // A private conf file (not argv) contains ephemeral RPC credentials.
-        const {stdout}=await exec(cli,[...common,method,...args.map(String)],{timeout:300000,maxBuffer:1024*1024});
-        const value=stdout.trim();if(!value)return null;
-        try{return JSON.parse(value);}catch{return value;}
-    }
+    const rpc=createFixtureRpc({port,password});
     async function guard(){await assertIsolation();assertNode(await rpc('getinfo'));const status=await rpc('testnetstatus');assert.equal(status?.isolated,true);assert.equal(status?.testnet,true);}
     async function start({index=true}={}){
         await assertIsolation();assert(!child,'Daemon already running.');
