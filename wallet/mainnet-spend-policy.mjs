@@ -3,6 +3,7 @@
 // an authoritative native chain+mempool snapshot, not an address index.
 import { createHash } from 'node:crypto';
 import { scriptFor } from './keys.js';
+import { validApprovalId } from './submission-journal.mjs';
 
 const hash = /^[0-9a-f]{64}$/;
 const maxAtoms = 2222222000000n;
@@ -61,7 +62,7 @@ function decode(hex) {
 }
 
 export function createSpendPolicy({ approval, readOutpoints, maxFeeAtoms, now = Date.now }) {
-    need(typeof readOutpoints === 'function' && typeof approval?.txid === 'string' && hash.test(approval.txid));
+    need(typeof readOutpoints === 'function' && validApprovalId(approval?.approvalId) && typeof approval.txid === 'string' && hash.test(approval.txid));
     need(typeof approval.bestBlock === 'string' && hash.test(approval.bestBlock));
     need(Number.isSafeInteger(approval.time) && approval.time > 0);
     need(Array.isArray(approval.outpoints) && approval.outpoints.length > 0 && approval.outpoints.length <= 16);
@@ -74,10 +75,10 @@ export function createSpendPolicy({ approval, readOutpoints, maxFeeAtoms, now = 
         const age = now() - reviewed.time * 1000;
         need(Number.isFinite(age) && age >= 0 && age <= 120000);
     };
-    return async ({ hex, txid, bestBlock, signal }) => {
+    return async ({ approvalId, hex, txid, bestBlock, signal }) => {
         fresh();
         const tx = decode(hex);
-        need(txid === reviewed.txid && tx.digest === txid && bestBlock === reviewed.bestBlock &&
+        need(approvalId === reviewed.approvalId && txid === reviewed.txid && tx.digest === txid && bestBlock === reviewed.bestBlock &&
             tx.time === reviewed.time && tx.outpoints.length === reviewed.outpoints.length &&
             tx.outpoints.every((ref, index) => ref === reviewed.outpoints[index]));
         need(tx.outputs.length === (change ? 2 : 1) && tx.outputs[0].atoms === payment &&
@@ -101,6 +102,6 @@ export function createSpendPolicy({ approval, readOutpoints, maxFeeAtoms, now = 
         const minimumFee = descriptor(evidence.minFeeAtoms);
         need(minimumFee > 0n && value - payment - change === approvedFee && approvedFee >= minimumFee);
         fresh();
-        return Object.freeze({ approved: true, txid, bestBlock });
+        return Object.freeze({ approved: true, approvalId, txid, bestBlock });
     };
 }

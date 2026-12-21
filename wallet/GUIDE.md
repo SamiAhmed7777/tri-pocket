@@ -218,3 +218,22 @@ and the native minimum relay fee. For this first candidate, reward outputs are
 not supported. An address-index response is **not** that snapshot. No browser
 can call this policy directly; host authentication, closure construction from
 the trusted approval store, native lookup and secure deployment remain separate.
+
+### Durable submission record (private operator only)
+
+The relay requires an authenticated, server-issued approval ID and a
+`wallet/submission-journal.mjs` handle. Explicitly initialize it once, then
+open the same SQLite file on every start. Use one shared local file in a
+0700 directory owned by the service account. Never silently initialize a
+missing database, switch to a fresh copy, or restore a stale backup and
+resume submitting. There is no automatic recovery or retry here.
+
+The journal commits an `unknown` record immediately before the RPC send. Both
+approval ID and transaction ID are unique, even across process restarts.
+An exact node acknowledgement changes the record to `accepted`; that does
+not mean confirmed or still canonical. A crash, missing reply, or failed
+journal update leaves the payment ambiguous. Neither status permits replay.
+Reconcile the recorded transaction ID against an authoritative Classic node
+before deciding what happened. A native canonical receipt reader and operator
+recovery workflow are still required. The journal stores no signing material
+or transaction bytes, and is not exposed to browser requests.

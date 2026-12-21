@@ -2,11 +2,12 @@
 // be imported by the browser wallet. The caller must implement and review
 // the spendability, fee and request authorization policy before deployment.
 import { createHash } from 'node:crypto';
+import { validApprovalId } from './submission-journal.mjs';
 
 const hash = /^[0-9a-f]{64}$/;
 const pathTxid = hex => createHash('sha256')
     .update(createHash('sha256').update(Buffer.from(hex, 'hex')).digest()).digest().reverse().toString('hex');
-export const unknownOutcome = 'Submission outcome unknown. Check the transaction ID before trying again.';
+export const unknownOutcome = 'Submission outcome unknown. Check the transaction ID; do not resend this payment.';
 
 async function envelope(response) {
     const stream = response.body?.getReader();
@@ -28,12 +29,13 @@ async function envelope(response) {
     }
 }
 
-export function createClassicRelay({ port, username, password, verifySpend, request = fetch }) {
+export function createClassicRelay({ port, username, password, verifySpend, journal, request = fetch }) {
     if (!Number.isInteger(port) || port < 1 || port > 65535 ||
         typeof username !== 'string' || !/^[A-Za-z0-9_.-]{1,128}$/.test(username) ||
         typeof password !== 'string' || password.length < 24 || password.length > 256 ||
-        typeof verifySpend !== 'function')
-        throw Error('Explicit private Classic RPC credentials and a spend policy are required.');
+        typeof verifySpend !== 'function' ||
+        typeof journal?.reserve !== 'function' || typeof journal.markAccepted !== 'function')
+        throw Error('Explicit private Classic RPC credentials, a spend policy and a durable journal are required.');
     const authorization = 'Basic ' + Buffer.from(username + ':' + password, 'utf8').toString('base64');
     async function rpc(method, params, signal) {
         const reply = await request('http://127.0.0.1:' + port + '/', {
@@ -55,8 +57,9 @@ export function createClassicRelay({ port, username, password, verifySpend, requ
         return node.bestblockhash;
     }
     return Object.freeze({
-        prepare({ hex, txid, reviewedTip }) {
-            if (typeof hex !== 'string' || hex.length > 200000 || !/^(?:[0-9a-f]{2})+$/.test(hex) ||
+        prepare({ approvalId, hex, txid, reviewedTip }) {
+            if (!validApprovalId(approvalId) ||
+                typeof hex !== 'string' || hex.length > 200000 || !/^(?:[0-9a-f]{2})+$/.test(hex) ||
                 typeof txid !== 'string' || !hash.test(txid) || pathTxid(hex) !== txid ||
                 typeof reviewedTip !== 'string' || !hash.test(reviewedTip))
                 throw Error('Invalid reviewed transaction or chain tip.');
@@ -73,13 +76,19 @@ export function createClassicRelay({ port, username, password, verifySpend, requ
                     if (before !== reviewedTip) throw Error('Chain changed. Review the payment again.');
                     // This required dependency must verify actual inputs, maturity, fee,
                     // request authorization and recipient against independently reviewed data.
-                    const proof = await verifySpend({ hex, txid, bestBlock: before, signal: abort });
-                    if (proof?.approved !== true || proof.txid !== txid || proof.bestBlock !== before)
+                    const proof = await verifySpend({ approvalId, hex, txid, bestBlock: before, signal: abort });
+                    if (proof?.approved !== true || proof.approvalId !== approvalId || proof.txid !== txid || proof.bestBlock !== before)
                         throw Error('Spendability and fee were not verified.');
                     if (await currentTip(abort) !== before) throw Error('Chain changed. Review the payment again.');
                     abort.throwIfAborted();
+                    // Persist the irreversible submit boundary before doing I/O. A crash
+                    // after this point is ambiguous even if the request never reached Classic.
+                    if (journal.reserve(approvalId, txid) !== true)
+                        throw Error('Submission already attempted. Reconcile the recorded transaction.');
                     try {
+                        abort.throwIfAborted();
                         if (await rpc('sendrawtransaction', [hex], abort) !== txid) throw Error('Wrong transaction ID.');
+                        journal.markAccepted(approvalId, txid);
                         return Object.freeze({ state: 'accepted', txid });
                     } catch {
                         throw Error(unknownOutcome);
