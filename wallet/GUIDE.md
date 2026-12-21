@@ -267,3 +267,12 @@ a valid session. No HTTP route or browser integration is provided. The host
 still has to supply authenticated sessions, a trustworthy approval store and
 review ceremony, independently operated nodes, and authoritative native input
 evidence; these fixtures do not prove those systems are configured.
+
+The operator's default input provider uses Classic's opt-in
+`getoutpointsnapshot` (Classic TRI draft #55), over the private authenticated
+loopback RPC already configured for the operator. This is not an independent
+tip source and does not reserve an output. It rejects wrong networks,
+mismatched tips, absent/reordered inputs and malformed data; the spend policy
+separately rejects reward outputs and pending spends and checks the exact fee.
+No browser bundle exposes the RPC. A patched Classic binary, independently
+trusted tip source, protected operator host and actual staging remain required.

@@ -46,10 +46,6 @@ function fixture(t, flags = {}) {
                     fee: flags.changed && reads > 1 ? '0.000101' : '0.000100', outpoints: [outpoint] } };
         },
         readAnchor: async () => ({ chain: 'main', height: 100, bestBlock, observedAt: time * 1000 + 1000 }),
-        readOutpoints: async () => ({ chain: 'main', bestBlock, minFeeAtoms: '100', inputs: [{
-            outpoint, script: Buffer.from(scriptFor(source, 'main')).toString('hex'), atoms: '1000000',
-            unspent: true, pendingSpend: false, coinbase: false, coinstake: false, confirmations: 4
-        }] }),
         request: async (_url, { body }) => {
             const { id, method, params } = JSON.parse(body);
             methods.push(method);
@@ -57,6 +53,15 @@ function fixture(t, flags = {}) {
                 chain: 'main', blocks: 100, errors: '', connections: 1, bestblockhash: bestBlock
             } });
             if (method === 'getblockhash') return Response.json({ id, error: null, result: bestBlock });
+            if (method === 'getoutpointsnapshot') {
+                assert.deepEqual(params, [[outpoint], raw.length, bestBlock]);
+                if (flags.unavailable) return Response.json({ id, error: { code: -5 }, result: null }, { status: 500 });
+                return Response.json({ id, error: null, result: { chain: 'main', bestBlock, minFeeAtoms: '100', inputs: [{
+                    outpoint, script: Buffer.from(scriptFor(source, 'main')).toString('hex'), atoms: '1000000',
+                    unspent: true, pendingSpend: Boolean(flags.pendingSpend), coinbase: false, coinstake: false,
+                    confirmations: 4
+                }] } });
+            }
             if (method === 'getrawtransaction') return Response.json({ id, error: { code: -5 }, result: null }, { status: 500 });
             assert.equal(method, 'sendrawtransaction');
             assert.deepEqual(params, [raw.toString('hex')]);
@@ -72,6 +77,7 @@ test('operator submits only stored signed bytes after revalidating the same auth
     assert.deepEqual(journal.read(approvalId), { state: 'accepted', txid });
     assert.deepEqual(await operator.receipt(approvalId, 'new-session'), { state: 'unknown', txid });
     await assert.rejects(operator.receipt(approvalId, 'guest'), /authorized Pocket approval/);
+    assert.equal(methods.filter(method => method === 'getoutpointsnapshot').length, 1);
     assert.equal(methods.filter(method => method === 'sendrawtransaction').length, 1);
 });
 
@@ -82,6 +88,16 @@ test('cross-owner, cross-session, expired, revoked and reassigned approvals neve
     ]) {
         const { operator, journal, methods } = fixture(t, flags);
         await assert.rejects(operator.submit(approvalId, credential), /approval/);
+        assert.equal(journal.read(approvalId), null);
+        assert.equal(methods.includes('sendrawtransaction'), false);
+    }
+});
+
+test('native pending spend or unavailable snapshot blocks the journal and send', async t => {
+    for (const flags of [{ pendingSpend: true }, { unavailable: true }]) {
+        const { operator, journal, methods } = fixture(t, flags);
+        await assert.rejects(operator.submit(approvalId, 'owner'));
+        assert.equal(methods.filter(method => method === 'getoutpointsnapshot').length, 1);
         assert.equal(journal.read(approvalId), null);
         assert.equal(methods.includes('sendrawtransaction'), false);
     }

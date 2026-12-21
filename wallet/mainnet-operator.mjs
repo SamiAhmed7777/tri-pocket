@@ -1,6 +1,6 @@
 // Operator-side orchestration only; no listener, session middleware or approval store is installed.
 // authenticate/readApproval must be supplied by the trusted host, never by request data.
-import { createClassicReceiptReader, createClassicRelay } from './classic-relay.mjs';
+import { createClassicOutpointReader, createClassicReceiptReader, createClassicRelay } from './classic-relay.mjs';
 import { createSpendPolicy } from './mainnet-spend-policy.mjs';
 import { validApprovalId } from './submission-journal.mjs';
 
@@ -10,10 +10,12 @@ const refusal = () => Error('No authorized Pocket approval is available.');
 
 export function createMainnetOperator({ authenticate, readApproval, readOutpoints, maxFeeAtoms,
     journal, readAnchor, now = Date.now, ...rpc }) {
-    if ([authenticate, readApproval, readOutpoints, readAnchor].some(fn => typeof fn !== 'function'))
+    if ([authenticate, readApproval, readAnchor].some(fn => typeof fn !== 'function') ||
+        (readOutpoints !== undefined && typeof readOutpoints !== 'function'))
         throw Error('Pocket needs trusted session, approval, native evidence and chain providers.');
     const transport = { ...rpc, journal, readAnchor, now };
     const receipts = createClassicReceiptReader(transport);
+    const nativeOutpoints = readOutpoints ?? createClassicOutpointReader(rpc);
 
     async function scoped(approvalId, credential, purpose, signal) {
         if (!validApprovalId(approvalId)) throw refusal();
@@ -52,7 +54,7 @@ export function createMainnetOperator({ authenticate, readApproval, readOutpoint
         async submit(approvalId, credential, signal) {
             const approved = await payment(approvalId, credential, signal);
             const relay = createClassicRelay({ ...transport,
-                verifySpend: createSpendPolicy({ approval: approved.review, readOutpoints, maxFeeAtoms, now }),
+                verifySpend: createSpendPolicy({ approval: approved.review, readOutpoints: nativeOutpoints, maxFeeAtoms, now }),
                 authorizeAttempt: async context => {
                     const current = await payment(approvalId, credential, context.signal);
                     return current.fingerprint === approved.fingerprint;

@@ -104,6 +104,42 @@ async function anchoredTip(rpc, readAnchor, now, signal) {
     return { height, bestBlock, observedAt };
 }
 
+// Read-only snapshot from the primary Classic operator node. The relay still
+// checks an independent tip before and after this read. This does not grant a
+// reservation or make a later send atomic with the snapshot.
+export function createClassicOutpointReader(options) {
+    const rpc = privateRPC(options);
+    const outpoint = /^(?!0{64}:)[0-9a-f]{64}:(0|[1-9][0-9]{0,9})$/;
+    const atoms = value => typeof value === 'string' && /^(0|[1-9][0-9]{0,12})$/.test(value);
+    const invalid = () => Error('Classic did not verify the reviewed inputs.');
+    return async ({ outpoints, txBytes, bestBlock, signal }) => {
+        if (!Array.isArray(outpoints) || outpoints.length < 1 || outpoints.length > 16 ||
+            !Number.isSafeInteger(txBytes) || txBytes < 1 || txBytes > 2500 ||
+            !isHash(bestBlock) || bestBlock === '0'.repeat(64)) throw invalid();
+        const refs = [...outpoints];
+        if (new Set(refs).size !== refs.length || !refs.every(ref =>
+            typeof ref === 'string' && outpoint.test(ref) && Number(ref.slice(65)) < 0xffffffff)) throw invalid();
+        const deadline = AbortSignal.timeout(5000);
+        const abort = signal ? AbortSignal.any([deadline, signal]) : deadline;
+        abort.throwIfAborted();
+        const result = await rpc('getoutpointsnapshot', [refs, txBytes, bestBlock], abort, 8192);
+        abort.throwIfAborted();
+        if (result?.chain !== 'main' || result.bestBlock !== bestBlock || !atoms(result.minFeeAtoms) ||
+            !Array.isArray(result.inputs) || result.inputs.length !== refs.length) throw invalid();
+        const inputs = result.inputs.map((coin, i) => {
+            if (coin?.outpoint !== refs[i] || !atoms(coin.atoms) ||
+                typeof coin.script !== 'string' || !/^76a914[0-9a-f]{40}88ac$/.test(coin.script) ||
+                !isHeight(coin.confirmations) ||
+                [coin.unspent, coin.pendingSpend, coin.coinbase, coin.coinstake].some(flag => typeof flag !== 'boolean'))
+                throw invalid();
+            return Object.freeze({ outpoint: coin.outpoint, atoms: coin.atoms, script: coin.script,
+                unspent: coin.unspent, pendingSpend: coin.pendingSpend, coinbase: coin.coinbase,
+                coinstake: coin.coinstake, confirmations: coin.confirmations });
+        });
+        return Object.freeze({ chain: 'main', bestBlock, minFeeAtoms: result.minFeeAtoms, inputs: Object.freeze(inputs) });
+    };
+}
+
 export function createClassicRelay({ verifySpend, authorizeAttempt, journal, readAnchor, now = Date.now, ...options }) {
     if (typeof verifySpend !== 'function' || typeof authorizeAttempt !== 'function' || typeof journal?.reserve !== 'function' ||
         typeof journal.markAccepted !== 'function' || typeof readAnchor !== 'function')
