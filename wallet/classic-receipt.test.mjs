@@ -30,7 +30,7 @@ function fixture(flags = {}) {
             calls.push([method, params]);
             let result;
             if (method === 'getblockchaininfo') {
-                result = { chain: flags.testnet ? 'test' : 'main', blocks: 100, errors: '',
+                result = { chain: flags.testnet ? 'test' : 'main', blocks: 100, connections: 1, errors: '',
                     bestblockhash: anchors > 1 && flags.tipMoves ? other : tip };
             } else if (method === 'getblockhash') {
                 result = params[0] === 100 ? (anchors > 1 && flags.tipMoves ? other : tip) : (flags.orphan ? other : blockhash);

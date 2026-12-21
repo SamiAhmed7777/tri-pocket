@@ -24,10 +24,12 @@ function setup(t) {
     return path;
 }
 
-function fake(journal, { deny = false, wrongChain = false, moves = false, sendError = false } = {}) {
+function fake(journal, { deny = false, wrongChain = false, moves = false, sendError = false, stale = false } = {}) {
     const calls = [];
     let tips = 0;
-    const relay = createClassicRelay({ ...credentials, journal,
+    const relay = createClassicRelay({ ...credentials, journal, now: () => 1_800_000_000_000,
+        readAnchor: async () => ({ chain: 'main', height: 100, bestBlock: tip,
+            observedAt: stale ? 1_799_999_969_999 : 1_800_000_000_000 }),
         verifySpend: async ({ approvalId, txid: id, bestBlock }) => ({ approved: !deny, approvalId, txid: id, bestBlock }),
         request: async (url, opts) => {
             assert.equal(url, 'http://127.0.0.1:19121/');
@@ -43,6 +45,10 @@ function fake(journal, { deny = false, wrongChain = false, moves = false, sendEr
                     chain: wrongChain ? 'test' : 'main', blocks: 100, headers: 100, connections: 1, errors: '',
                     bestblockhash: moves && tips > 1 ? 'b'.repeat(64) : tip
                 } });
+            }
+            if (req.method === 'getblockhash') {
+                assert.deepEqual(req.params, [100]);
+                return Response.json({ id: req.id, error: null, result: tip });
             }
             assert.equal(req.method, 'sendrawtransaction');
             assert.deepEqual(req.params, [hex]);
@@ -62,14 +68,14 @@ test('only an explicit verified payment is handed to Classic once', async t => {
     assert.deepEqual(await submission.submit(), { state: 'accepted', txid });
     assert.deepEqual(journal.read(approvalId), { state: 'accepted', txid });
     await assert.rejects(submission.submit(), /already attempted/);
-    assert.deepEqual(calls, ['getblockchaininfo', 'getblockchaininfo', 'sendrawtransaction']);
+    assert.deepEqual(calls, ['getblockchaininfo', 'getblockhash', 'getblockchaininfo', 'getblockhash', 'sendrawtransaction']);
 });
 
 test('missing policy, different bytes, wrong chain, and moving tip do not relay', async t => {
     const journal = openSubmissionJournal(setup(t));
     t.after(() => journal.close());
     assert.throws(() => createClassicRelay(credentials), /spend policy/);
-    for (const flags of [{ deny: true }, { wrongChain: true }, { moves: true }]) {
+    for (const flags of [{ deny: true }, { wrongChain: true }, { moves: true }, { stale: true }]) {
         const { relay, calls } = fake(journal, flags);
         assert.throws(() => relay.prepare({ ...input, hex: '0200' }), /Invalid/);
         await assert.rejects(relay.prepare(input).submit());

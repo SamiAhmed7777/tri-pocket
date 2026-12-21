@@ -49,19 +49,67 @@ function privateRPC({ port, username, password, request = fetch }) {
     };
 }
 
-export function createClassicRelay({ verifySpend, journal, ...options }) {
+const isHash = value => typeof value === 'string' && hash.test(value);
+const isHeight = value => Number.isSafeInteger(value) && value > 0 && value <= 0x7fffffff;
+const genesis = '7e7a6e4dd5fe895106fca912dfbacaeaf2a89e76c6a588df8ff96e0e18b96021';
+
+function usableTip(node) {
+    return node?.chain === 'main' && isHeight(node.blocks) && isHash(node.bestblockhash) &&
+        node.errors === '' && Number.isSafeInteger(node.connections) && node.connections > 0;
+}
+
+// The operator must configure an independently administered, synchronized,
+// read-only source. A different local port alone is not proof of independence.
+export function createIndependentClassicAnchor({ primaryPort, port, now = Date.now, ...options }) {
+    if (!Number.isInteger(primaryPort) || primaryPort < 1 || primaryPort > 65535 || primaryPort === port)
+        throw Error('The independent Classic source must use a different loopback endpoint.');
+    const rpc = privateRPC({ ...options, port });
+    return async ({ signal } = {}) => {
+        const deadline = AbortSignal.timeout(5000);
+        const abort = signal ? AbortSignal.any([deadline, signal]) : deadline;
+        abort.throwIfAborted();
+        const node = await rpc('getblockchaininfo', [], abort);
+        if (!usableTip(node) || await rpc('getblockhash', [0], abort) !== genesis ||
+            await rpc('getblockhash', [node.blocks], abort) !== node.bestblockhash)
+            throw Error('Independent Classic source did not verify the mainnet tip.');
+        const header = await rpc('getblockheader', [node.bestblockhash, true], abort);
+        const after = await rpc('getblockchaininfo', [], abort);
+        const observedAt = now();
+        const age = observedAt - header?.time * 1000;
+        abort.throwIfAborted();
+        if (header?.hash !== node.bestblockhash || header?.height !== node.blocks ||
+            !Number.isSafeInteger(header?.time) || !Number.isSafeInteger(observedAt) ||
+            age < -120000 || age > 3600000 ||
+            !usableTip(after) || after.blocks !== node.blocks || after.bestblockhash !== node.bestblockhash)
+            throw Error('Independent Classic source reported a stale or changing tip.');
+        return Object.freeze({ chain: 'main', height: node.blocks, bestBlock: node.bestblockhash, observedAt });
+    };
+}
+
+async function anchoredTip(rpc, readAnchor, now, signal) {
+    const { chain, height, bestBlock, observedAt } = (await readAnchor({ signal })) ?? {};
+    signal.throwIfAborted();
+    const checkAge = () => {
+        const age = now() - observedAt;
+        return Number.isFinite(age) && age >= 0 && age <= 30000;
+    };
+    if (chain !== 'main' || !isHeight(height) || !isHash(bestBlock) ||
+        !Number.isSafeInteger(observedAt) || !checkAge())
+        throw Error('Stale or invalid independently anchored tip.');
+    const node = await rpc('getblockchaininfo', [], signal);
+    if (!usableTip(node) || node.blocks !== height || node.bestblockhash !== bestBlock ||
+        await rpc('getblockhash', [height], signal) !== bestBlock || !checkAge())
+        throw Error('Classic and the trusted tip disagree.');
+    signal.throwIfAborted();
+    return { height, bestBlock, observedAt };
+}
+
+export function createClassicRelay({ verifySpend, journal, readAnchor, now = Date.now, ...options }) {
     if (typeof verifySpend !== 'function' || typeof journal?.reserve !== 'function' ||
-        typeof journal.markAccepted !== 'function')
-        throw Error('A spend policy and a durable journal are required.');
+        typeof journal.markAccepted !== 'function' || typeof readAnchor !== 'function')
+        throw Error('A spend policy, durable journal and independent trusted tip are required.');
     const rpc = privateRPC(options);
-    async function currentTip(signal) {
-        const node = await rpc('getblockchaininfo', [], signal);
-        if (node?.chain !== 'main' || !Number.isSafeInteger(node.blocks) || node.blocks < 1 ||
-            node.headers !== node.blocks || !Number.isSafeInteger(node.connections) || node.connections < 1 ||
-            node.errors !== '' || typeof node.bestblockhash !== 'string' || !hash.test(node.bestblockhash))
-            throw Error('Classic mainnet node is not ready.');
-        return node.bestblockhash;
-    }
+    const currentTip = signal => anchoredTip(rpc, readAnchor, now, signal);
     return Object.freeze({
         prepare({ approvalId, hex, txid, reviewedTip }) {
             if (!validApprovalId(approvalId) ||
@@ -79,13 +127,15 @@ export function createClassicRelay({ verifySpend, journal, ...options }) {
                     const abort = signal ? AbortSignal.any([signal, timeout]) : timeout;
                     abort.throwIfAborted();
                     const before = await currentTip(abort);
-                    if (before !== reviewedTip) throw Error('Chain changed. Review the payment again.');
+                    if (before.bestBlock !== reviewedTip) throw Error('Chain changed. Review the payment again.');
                     // This required dependency must verify actual inputs, maturity, fee,
                     // request authorization and recipient against independently reviewed data.
-                    const proof = await verifySpend({ approvalId, hex, txid, bestBlock: before, signal: abort });
-                    if (proof?.approved !== true || proof.approvalId !== approvalId || proof.txid !== txid || proof.bestBlock !== before)
+                    const proof = await verifySpend({ approvalId, hex, txid, bestBlock: before.bestBlock, signal: abort });
+                    if (proof?.approved !== true || proof.approvalId !== approvalId || proof.txid !== txid || proof.bestBlock !== before.bestBlock)
                         throw Error('Spendability and fee were not verified.');
-                    if (await currentTip(abort) !== before) throw Error('Chain changed. Review the payment again.');
+                    const after = await currentTip(abort);
+                    if (after.bestBlock !== before.bestBlock || after.height !== before.height ||
+                        after.observedAt < before.observedAt) throw Error('Chain changed. Review the payment again.');
                     abort.throwIfAborted();
                     // Persist the irreversible submit boundary before doing I/O. A crash
                     // after this point is ambiguous even if the request never reached Classic.
@@ -111,21 +161,7 @@ export function createClassicReceiptReader({ journal, readAnchor, now = Date.now
     if (typeof journal?.read !== 'function' || typeof readAnchor !== 'function')
         throw Error('Receipt lookup requires a submission journal and an independent trusted tip.');
     const rpc = privateRPC(options);
-    const isHash = value => typeof value === 'string' && hash.test(value);
-    const isHeight = value => Number.isSafeInteger(value) && value > 0 && value <= 0x7fffffff;
-    async function tip(signal) {
-        const anchor = await readAnchor({ signal });
-        signal.throwIfAborted();
-        const age = now() - anchor?.observedAt;
-        if (anchor?.chain !== 'main' || !isHeight(anchor.height) || !isHash(anchor.bestBlock) ||
-            !Number.isSafeInteger(anchor.observedAt) || !Number.isFinite(age) || age < 0 || age > 30000)
-            throw Error('Stale or invalid independently anchored tip.');
-        const node = await rpc('getblockchaininfo', [], signal);
-        if (node?.chain !== 'main' || node.blocks !== anchor.height || node.bestblockhash !== anchor.bestBlock ||
-            node.errors !== '' || await rpc('getblockhash', [anchor.height], signal) !== anchor.bestBlock)
-            throw Error('Classic and the trusted tip disagree.');
-        return { height: anchor.height, bestBlock: anchor.bestBlock, observedAt: anchor.observedAt };
-    }
+    const tip = signal => anchoredTip(rpc, readAnchor, now, signal);
     return Object.freeze({
         async lookup(approvalId, signal) {
             if (!validApprovalId(approvalId)) throw Error('Invalid receipt approval reference.');

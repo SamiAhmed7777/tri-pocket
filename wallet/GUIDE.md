@@ -247,3 +247,13 @@ absence, a mempool-only reply, and reorgs all leave the result unknown
 rather than permitting a second payment. No endpoint, receipt mutation,
 or native anchor provider is enabled here. The receipt reader was tested
 with synthetic RPC replies, not with a live wallet.
+
+Both send and receipt paths require an independent trusted tip. A private
+Classic anchor adapter is available for an operator-configured, separately
+administered validator or a trusted local tunnel to one. It accepts only a
+different loopback endpoint, checks the TRI mainnet genesis and canonical
+best hash, and rejects old headers or a moving tip. A different port does
+not by itself establish independence. Do not point two ports at the same
+daemon. The relay rechecks local agreement after spend proof and before
+recording an attempt. A node reporting equal block and header counts is
+not sufficient. No independent endpoint or credentials have been set up.
