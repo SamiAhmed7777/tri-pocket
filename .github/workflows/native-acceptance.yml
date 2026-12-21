@@ -7,7 +7,7 @@ permissions:
 jobs:
   native:
     # Independent job: no synthetic test replaces an unexecuted native gate.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: SamiAhmed7777/triangles_v5
-          ref: 1fe1273ee785dd7abcb8bdb42193ae0d0257c9a1
+          ref: d47cc812630c92d60284f66764fd6640ea1cabe0
           path: reference-isolated-classic
           submodules: recursive
           persist-credentials: false
@@ -33,18 +33,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build libboost-all-dev \
-            libssl-dev libdb++-dev libleveldb-dev libevent-dev libminiupnpc-dev zlib1g-dev \
-            libsnappy-dev liblz4-dev libzstd-dev iproute2 util-linux autoconf automake libtool
+            libssl-dev libdb++-dev libleveldb-dev libevent-dev zlib1g-dev \
+            librocksdb-dev libsqlite3-dev libsnappy-dev liblz4-dev libzstd-dev liblzma-dev \
+            iproute2 util-linux autoconf automake libtool pkg-config
       - name: Build pinned test-only Classic daemon
         working-directory: reference-isolated-classic
         run: |
-          test "$(git rev-parse HEAD)" = 1fe1273ee785dd7abcb8bdb42193ae0d0257c9a1
-          sudo bash scripts/ci/build-rocksdb.sh
+          test "$(git rev-parse HEAD)" = d47cc812630c92d60284f66764fd6640ea1cabe0
+          LIBEVENT_DIR=/usr OPENSSL_DIR=/usr ZLIB_DIR=/usr bash src/tor/build-libtor.sh
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_QT=OFF \
             -DBUILD_DAEMON=ON -DBUILD_CLI=ON -DBUILD_TESTS=OFF -DUSE_UPNP=OFF \
             -DENABLE_ISOLATED_TESTNET=ON
-          LIBEVENT_DIR=/usr OPENSSL_DIR=/usr ZLIB_DIR=/usr bash src/tor/build-libtor.sh
-          cmake --build build -j2
+          cmake --build build --parallel 2
           test -x build/bin/trianglesd
           test -x build/bin/triangles-cli
       - name: Execute native acceptance in a loopback-only network namespace
