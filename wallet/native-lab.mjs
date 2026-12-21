@@ -8,6 +8,7 @@ import { join, isAbsolute } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { createClassicOutpointReader } from './classic-relay.mjs';
 const hash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 
 export function assertLoopback(interfaces, names) {
@@ -67,9 +68,9 @@ export async function createNativeLab({daemon,cli}) {
     let child;
     const rpc=createFixtureRpc({port,password});
     async function guard(){await assertIsolation();assertNode(await rpc('getinfo'));const status=await rpc('testnetstatus');assert.equal(status?.isolated,true);assert.equal(status?.testnet,true);}
-    async function start({index=true}={}){
+    async function start({index=true,outpointSnapshot=false}={}){
         await assertIsolation();assert(!child,'Daemon already running.');
-        child=spawn(daemon,[...common,...flags,`-addressindex=${index?1:0}`],{stdio:'ignore'});
+        child=spawn(daemon,[...common,...flags,`-addressindex=${index?1:0}`,`-rpcoutpointsnapshot=${outpointSnapshot?1:0}`],{stdio:'ignore'});
         let spawnError;child.once('error',error=>{spawnError=error;});
         let ready=false;
         for(let attempt=0;attempt<120;attempt++){
@@ -108,6 +109,12 @@ export async function createNativeLab({daemon,cli}) {
         const height=before-depth+branch.length;assert.equal(await rpc('getblockcount'),height);assert.equal(await rpc('getblockhash',height),branch.at(-1));
         await guard();return branch;
     }
+    async function readMainnetOutpoints(query) {
+        await guard();
+        // Test the unchanged production reader against genuine testnet evidence;
+        // use the real private HTTP transport and never forge the chain field.
+        return createClassicOutpointReader({port,username:'lab',password})(query);
+    }
     async function close(){try{await stop();}finally{await rm(dir,{recursive:true,force:true});}}
-    return {port,start,stop,close,guard,mine,fund,fork,rpc};
+    return {port,start,stop,close,guard,mine,fund,fork,rpc,readMainnetOutpoints};
 }

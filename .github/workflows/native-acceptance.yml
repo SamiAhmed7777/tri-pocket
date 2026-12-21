@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: SamiAhmed7777/triangles_v5
-          ref: d47cc812630c92d60284f66764fd6640ea1cabe0
+          ref: 90cf3e1bb75fc5a2494ca450d3abf0de4e0a4c7a
           path: reference-isolated-classic
           submodules: recursive
           persist-credentials: false
@@ -39,7 +39,7 @@ jobs:
       - name: Build pinned test-only Classic daemon
         working-directory: reference-isolated-classic
         run: |
-          test "$(git rev-parse HEAD)" = d47cc812630c92d60284f66764fd6640ea1cabe0
+          test "$(git rev-parse HEAD)" = 90cf3e1bb75fc5a2494ca450d3abf0de4e0a4c7a
           LIBEVENT_DIR=/usr OPENSSL_DIR=/usr ZLIB_DIR=/usr bash src/tor/build-libtor.sh
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_QT=OFF \
             -DBUILD_DAEMON=ON -DBUILD_CLI=ON -DBUILD_TESTS=OFF -DUSE_UPNP=OFF \
