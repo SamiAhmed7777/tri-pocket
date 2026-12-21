@@ -237,3 +237,13 @@ Reconcile the recorded transaction ID against an authoritative Classic node
 before deciding what happened. A native canonical receipt reader and operator
 recovery workflow are still required. The journal stores no signing material
 or transaction bytes, and is not exposed to browser requests.
+
+The operator receipt reader uses the journal's transaction ID, Classic
+`getrawtransaction`, `getblock`, and canonical `getblockhash` lookups. It
+requires a fresh best block from a separately trusted source that the host
+checks independently of this Classic endpoint. It verifies the exact
+transaction bytes and block inclusion at a stable matching tip. Index
+absence, a mempool-only reply, and reorgs all leave the result unknown
+rather than permitting a second payment. No endpoint, receipt mutation,
+or native anchor provider is enabled here. The receipt reader was tested
+with synthetic RPC replies, not with a live wallet.
