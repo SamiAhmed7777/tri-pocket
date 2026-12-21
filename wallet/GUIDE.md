@@ -143,3 +143,37 @@ yet prove that a real daemon accepts, mines, or spends the transaction.
    Never report keys, phrases, credentials or private logs.
 5. No real funds, production deployment, release, or claim of mainnet readiness
    until native acceptance, recovery and security review are independently verified.
+
+### Automated native acceptance (opt-in)
+
+The `npm run test:native` entry exercises the actual testnet browser lab against
+an independently started, disposable Classic daemon. It requires the reviewed
+Classic source built with `-DENABLE_ISOLATED_TESTNET=ON` (not a release build),
+with `testnetstatus`, `testnetgenerate` and `testnetfork` available. Build Pocket
+and install Chromium/dependencies before entering an isolated network namespace.
+For a Linux host supporting user/network namespaces, for example:
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+./node_modules/.bin/playwright-core install chromium
+# Substitute the absolute paths to your reviewed native build and Chromium.
+TRI_TESTNET_DAEMON=/abs/trianglesd \
+TRI_TESTNET_CLI=/abs/triangles-cli TRI_CHROME=/abs/chrome \
+unshare --user --map-root-user --net sh -eu -c 'ip link set lo up; npm run test:native'
+```
+
+Alternatively use a dedicated no-network VM/container with loopback only and
+preinstalled dependencies. The runner refuses any non-loopback interfaces,
+creates private disposable data and RPC credentials, requires testnet and zero
+peers before mutations, tests the compile-only isolation RPC, and deletes its
+lab on exit. It does not accept a public service, existing wallet, or funded
+seed. It exercises mined funding, exact browser-signed transaction relay,
+recipient/change/fee, three native confirmations, node outage and restart,
+wallet reopening, stale-input rejection without a POST, and a competing-branch
+reorg with a non-confirmed receipt, and address index unavailable after a
+separate daemon restart. Only public disposable transaction/block IDs
+are printed on full success. Missing executable, browser or network isolation,
+mining failure, native API mismatch or unreproduced branch is a failing test,
+not a synthetic pass. Existing mock tests remain separate (including wrong
+network and ambiguous submission, which remain separate mock evidence).

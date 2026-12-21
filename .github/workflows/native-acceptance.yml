@@ -1,0 +1,65 @@
+name: Pocket native isolated acceptance
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  native:
+    # Independent job: no synthetic test replaces an unexecuted native gate.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Prepare Pocket and Chromium before isolation
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright-core install --with-deps chromium
+          npm run build
+          node --test wallet/native-lab.test.js
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SamiAhmed7777/triangles_v5
+          ref: d47cc812630c92d60284f66764fd6640ea1cabe0
+          path: reference-isolated-classic
+          submodules: recursive
+          persist-credentials: false
+      - name: Install Classic build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build libboost-all-dev \
+            libssl-dev libdb++-dev libleveldb-dev libevent-dev zlib1g-dev \
+            librocksdb-dev libsqlite3-dev libsnappy-dev liblz4-dev libzstd-dev liblzma-dev \
+            iproute2 util-linux autoconf automake libtool pkg-config
+      - name: Build pinned test-only Classic daemon
+        working-directory: reference-isolated-classic
+        run: |
+          test "$(git rev-parse HEAD)" = d47cc812630c92d60284f66764fd6640ea1cabe0
+          LIBEVENT_DIR=/usr OPENSSL_DIR=/usr ZLIB_DIR=/usr bash src/tor/build-libtor.sh
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_QT=OFF \
+            -DBUILD_DAEMON=ON -DBUILD_CLI=ON -DBUILD_TESTS=OFF -DUSE_UPNP=OFF \
+            -DENABLE_ISOLATED_TESTNET=ON
+          cmake --build build --parallel 2
+          test -x build/bin/trianglesd
+          test -x build/bin/triangles-cli
+      - name: Execute native acceptance in a loopback-only network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Pocket source commit: $(git rev-parse HEAD)"
+          echo "Classic source commit: $(git -C reference-isolated-classic rev-parse HEAD)"
+          chrome="$(node -p "require('playwright-core').chromium.executablePath()")"
+          test -x "$chrome"
+          sudo unshare --net -- bash -ceu '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            cd "$6"
+            exec runuser -u "$1" -- env TRI_TESTNET_DAEMON="$3" TRI_TESTNET_CLI="$4" TRI_CHROME="$5" "$2" wallet/native-browser.mjs
+          ' _ "$(id -un)" "$(command -v node)" \
+            "$PWD/reference-isolated-classic/build/bin/trianglesd" \
+            "$PWD/reference-isolated-classic/build/bin/triangles-cli" "$chrome" "$PWD"

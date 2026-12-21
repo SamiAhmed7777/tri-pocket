@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test && npm run build && node check.mjs && node offline-check.mjs && node wallet/browser.mjs && node wallet/chain-browser.mjs && node wallet/testnet-browser.mjs"
+    "test": "node --test && npm run build && node check.mjs && node offline-check.mjs && node wallet/browser.mjs && node wallet/chain-browser.mjs && node wallet/testnet-browser.mjs",
+    "test:native": "node wallet/native-browser.mjs"
   },
   "dependencies": {
     "@noble/curves": "1.9.7",
