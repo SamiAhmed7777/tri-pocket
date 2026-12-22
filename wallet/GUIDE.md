@@ -315,3 +315,12 @@ does not certify staging, independence, address-index coverage, or release
 readiness. A trusted local host can import `openPrivateOperatorRuntime` to
 connect the operator after its own verified authentication and review
 ceremony. Never expose the returned trusted-host methods through a public API.
+
+The local restart rehearsal (`node --test wallet/private-operator-restart.test.mjs`)
+uses an actual operator subprocess and persistent approval/journal files with
+controlled loopback RPC responses only. It interrupts the subprocess after the
+test transport records the attempted send, then confirms that restarting the
+operator never sends it again. A simulated canonical receipt can be read and
+returns to unknown after a simulated reorg without restoring permission to send.
+This is not a native payment, a production server check, or a substitute for the
+host's actual identity and payment approval interface.
