@@ -56,3 +56,29 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Package credential-free operator staging bundle
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/private-classic-relay'
+        env:
+          POCKET_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p stage-bundle/connected-preview
+          ./node_modules/.bin/esbuild wallet/private-operator-runtime.mjs --platform=node --target=node24 \
+            --format=esm --bundle --outfile=stage-bundle/pocket-private-operator.mjs
+          node --check stage-bundle/pocket-private-operator.mjs
+          cp -a dist/wallet-connected/. stage-bundle/connected-preview/
+          printf '%s\n' "$POCKET_SOURCE_SHA" > stage-bundle/SOURCE-SHA
+          (
+            cd stage-bundle
+            sha256sum pocket-private-operator.mjs SOURCE-SHA > SHA256SUMS
+            find connected-preview -type f -print0 | sort -z | xargs -0 sha256sum >> SHA256SUMS
+            sha256sum --check SHA256SUMS
+          )
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/private-classic-relay'
+        with:
+          name: TRI-Pocket-private-stage
+          path: stage-bundle/
+          if-no-files-found: error
+          retention-days: 7
