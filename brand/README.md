@@ -18,3 +18,13 @@ for n in (16,32,48,128,192,512):
 ```
 
 Every Pocket build includes the original image or embeds its exact bytes.
+
+## Approved Pocket logo
+
+`pocket-gray-outline.png` is the approved Pocket wallet logo, copied byte-for-byte
+from the private Cryptographic Triangles branding kit at
+`logos/pocket/pocket-gray-outline.png` (SHA-256
+`062fe67f092edb0c35a39e6a9ab87a1a67f4945dd65ac84620f5c554541d0289`, 2169×725 RGB).
+It is used unmodified as the header lockup in the preview and offline wallet; do not
+redraw, recolor or stretch it. The red triangle and black background are part of the
+approved artwork. The original TRI artwork above is still used for the install icons.
