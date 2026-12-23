@@ -8,6 +8,7 @@ import { join, isAbsolute } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { createClassicOutpointReader } from './classic-relay.mjs';
 const hash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 
 export function assertLoopback(interfaces, names) {
@@ -32,6 +33,19 @@ export function assertNode(info){
     assert.equal(info?.testnet,true,'Refusing a non-testnet daemon.');
     assert.equal(info?.connections,0,'Refusing a daemon with peers.');
 }
+// Fixed categories from the pinned Classic wallet; never emit the native text.
+function fundingFailure(message){
+    if(typeof message!=='string'||message.length>512)return 'wallet-error';
+    switch(message.trim()){
+        case 'Insufficient funds': return 'insufficient-funds';
+        case 'Error: Transaction creation failed': return 'creation-failed';
+        case 'Error: The transaction was rejected.  This might happen if some of the coins in your wallet were already spent, such as if you used a copy of wallet.dat and coins were spent in the copy but not marked as spent here.':
+            return 'commit-rejected';
+        case 'Error: Wallet locked, unable to create transaction':
+        case 'Error: Wallet unlocked for staking only, unable to create transaction.': return 'wallet-unavailable';
+        default: return /^Error: This transaction requires a transaction fee of at least [0-9.]+ because of its amount, complexity, or use of recently received funds$/.test(message.trim())?'fee-required':'wallet-error';
+    }
+}
 // Use typed JSON-RPC rather than the standalone CLI's heuristic parsing:
 // a valid hex txid beginning with 6e351... can overflow as a JSON number.
 export function createFixtureRpc({port,password,request=fetch}){
@@ -43,9 +57,16 @@ export function createFixtureRpc({port,password,request=fetch}){
             body:JSON.stringify({jsonrpc:'1.0',id:'pocket-fixture',method,params}),
             signal:AbortSignal.timeout(300000)
         });
-        const payload=await response.json();
+        // Never print native messages, request parameters, auth, or response bodies.
+        const name=typeof method==='string'&&/^[a-z0-9_]{1,64}$/.test(method)?method:'unknown';
+        const status=Number.isInteger(response.status)&&response.status>=100&&response.status<=599?response.status:'unknown';
+        let payload;
+        try{payload=await response.json();}catch{throw Error(`Native fixture RPC failed: ${name} (HTTP ${status}, invalid JSON)`);}
         if(!response.ok||payload?.id!=='pocket-fixture'||payload?.error!==null||!Object.hasOwn(payload,'result')){
-            throw Error('Native fixture RPC failed: '+method);
+            const code=payload?.id==='pocket-fixture'?payload?.error?.code:null;
+            const detail=Number.isInteger(code)&&code>=-2147483648&&code<=2147483647?`, RPC ${code}`:'';
+            const category=name==='sendtoaddress'&&code===-4?', '+fundingFailure(payload.error.message):'';
+            throw Error(`Native fixture RPC failed: ${name} (HTTP ${status}${detail}${category})`);
         }
         return payload.result;
     };
@@ -67,9 +88,9 @@ export async function createNativeLab({daemon,cli}) {
     let child;
     const rpc=createFixtureRpc({port,password});
     async function guard(){await assertIsolation();assertNode(await rpc('getinfo'));const status=await rpc('testnetstatus');assert.equal(status?.isolated,true);assert.equal(status?.testnet,true);}
-    async function start({index=true}={}){
+    async function start({index=true,outpointSnapshot=false}={}){
         await assertIsolation();assert(!child,'Daemon already running.');
-        child=spawn(daemon,[...common,...flags,`-addressindex=${index?1:0}`],{stdio:'ignore'});
+        child=spawn(daemon,[...common,...flags,`-addressindex=${index?1:0}`,`-rpcoutpointsnapshot=${outpointSnapshot?1:0}`],{stdio:'ignore'});
         let spawnError;child.once('error',error=>{spawnError=error;});
         let ready=false;
         for(let attempt=0;attempt<120;attempt++){
@@ -108,6 +129,12 @@ export async function createNativeLab({daemon,cli}) {
         const height=before-depth+branch.length;assert.equal(await rpc('getblockcount'),height);assert.equal(await rpc('getblockhash',height),branch.at(-1));
         await guard();return branch;
     }
+    async function readMainnetOutpoints(query) {
+        await guard();
+        // Test the unchanged production reader against genuine testnet evidence;
+        // use the real private HTTP transport and never forge the chain field.
+        return createClassicOutpointReader({port,username:'lab',password})(query);
+    }
     async function close(){try{await stop();}finally{await rm(dir,{recursive:true,force:true});}}
-    return {port,start,stop,close,guard,mine,fund,fork,rpc};
+    return {port,start,stop,close,guard,mine,fund,fork,rpc,readMainnetOutpoints};
 }

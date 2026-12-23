@@ -181,23 +181,146 @@ network and ambiguous submission, which remain separate mock evidence).
 ## Mainnet connected-wallet staging gateway
 
 `wallet/chain-gateway.mjs` implements the read-only dependency above. Run it
-with Node 24 on a private staging host with a separately supplied loopback
-read-only address-index adapter and a loopback Classic REST node. Stock TRI7's
-JSON-RPC listener is not this adapter: it does not serve the required GET
-routes. Do not point the index port there. No validated stock-node staging
-configuration is shipped by this PR:
+with Node 24 on a private staging host with a loopback TRI7 REST index and a
+separate loopback Classic REST node:
 
 ```sh
-node wallet/chain-gateway.mjs <address-index adapter port> <Classic REST port> <staging listen port>
+node wallet/chain-gateway.mjs <TRI7 REST port> <Classic REST port> <staging listen port>
 ```
 
 The gateway binds to loopback only. Route the allowed `/rest/` paths from a
 dedicated staging origin serving only `dist/wallet-connected/`. Never expose
 either daemon, mount wallet folders together, or log address lookups. The
 gateway accepts only GET for chain identity, address data and hash-checked
-parent hex. It checks that the address-index adapter and Classic report mainnet and agree on the
+parent hex. It checks that both local nodes report mainnet and agree on the
 tip before answering, and rejects evidence if the tip changes during a read.
 It cannot publish or relay transactions, guarantee mainnet spendability, or
 prove chain consensus. Keep disposable profiles; live-funds readiness remains
 separate. Confirm exact node versions, REST configuration, compatible index
 data, capacity and operational access controls before any rollout.
+
+The separate operator-side `wallet/classic-relay.mjs` transport can hand
+signed bytes to Classic’s private JSON-RPC interface. It has no listener,
+browser controls, generic RPC forwarding, or default spend policy. The caller
+must provide an independently reviewed spend policy bound to the exact bytes
+and current Classic mainnet tip. It checks the tip again immediately before
+the single send attempt, and returns an unknown outcome if Classic does not
+confirm the expected transaction ID. Do not wire it to a public service until
+spend validation, authorization, confirmation tracking and recovery have been
+verified. Tests inject a fake Classic process; they do not transmit on mainnet.
+
+`wallet/mainnet-spend-policy.mjs` binds the operator’s authenticated approval
+record to the submitted transaction. It validates exact signed bytes against
+the stored transaction ID, recipient, change, input order, and fee. It requires
+an authoritative Classic chain-and-mempool snapshot including the same tip,
+per-input script and atomic amount, pending-spend and reward flags, confirmations,
+and the native minimum relay fee. For this first candidate, reward outputs are
+not supported. An address-index response is **not** that snapshot. No browser
+can call this policy directly; host authentication, closure construction from
+the trusted approval store, native lookup and secure deployment remain separate.
+
+### Durable submission record (private operator only)
+
+The relay requires an authenticated, server-issued approval ID and a
+`wallet/submission-journal.mjs` handle. Explicitly initialize it once, then
+open the same SQLite file on every start. Use one shared local file in a
+0700 directory owned by the service account. Never silently initialize a
+missing database, switch to a fresh copy, or restore a stale backup and
+resume submitting. There is no automatic recovery or retry here.
+
+The journal commits an `unknown` record immediately before the RPC send. Both
+approval ID and transaction ID are unique, even across process restarts.
+An exact node acknowledgement changes the record to `accepted`; that does
+not mean confirmed or still canonical. A crash, missing reply, or failed
+journal update leaves the payment ambiguous. Neither status permits replay.
+Reconcile the recorded transaction ID against an authoritative Classic node
+before deciding what happened. A native canonical receipt reader and operator
+recovery workflow are still required. The journal stores no signing material
+or transaction bytes, and is not exposed to browser requests.
+
+The operator receipt reader uses the journal's transaction ID, Classic
+`getrawtransaction`, `getblock`, and canonical `getblockhash` lookups. It
+requires a fresh best block from a separately trusted source that the host
+checks independently of this Classic endpoint. It verifies the exact
+transaction bytes and block inclusion at a stable matching tip. Index
+absence, a mempool-only reply, and reorgs all leave the result unknown
+rather than permitting a second payment. No endpoint, receipt mutation,
+or native anchor provider is enabled here. The receipt reader was tested
+with synthetic RPC replies, not with a live wallet.
+
+Both send and receipt paths require an independent trusted tip. A private
+Classic anchor adapter is available for an operator-configured, separately
+administered validator or a trusted local tunnel to one. It accepts only a
+different loopback endpoint, checks the TRI mainnet genesis and canonical
+best hash, and rejects old headers or a moving tip. A different port does
+not by itself establish independence. Do not point two ports at the same
+daemon. The relay rechecks local agreement after spend proof and before
+recording an attempt. A node reporting equal block and header counts is
+not sufficient. No independent endpoint or credentials have been set up.
+
+The private operator service accepts an approval ID and host-authenticated
+context rather than transaction bytes from a request. It loads the exact
+signed payment from an owner-scoped host approval store, binds it to the
+same authenticated session and expiry, and revalidates the record just
+before recording a send attempt. Receipt reads require the stored owner and
+a valid session. No HTTP route or browser integration is provided.
+
+For a private Unix operator host, `wallet/operator-approval-store.mjs` provides
+the two callbacks, backed by a local SQLite database. Initialize it once in a
+service-owned private directory, separate from the attempt journal. Do not
+copy these databases onto shared storage or restore older copies to a live
+operator. The host must authenticate an owner independently before calling
+`issueSession`, keep the returned credential secret and out of logs/URLs, and
+record only the exact transaction explicitly approved by that owner with
+`authorizePayment`. These two functions are trusted-host operations, not
+remote endpoints. Credentials, approval IDs and session bindings are issued
+by the store; a different session cannot submit the owner's payment. The
+approval expires at the earlier of session expiry and two minutes. Call
+`scrubExpired` on a private host timer so stored signed bytes are not kept
+between requests; receipt ownership remains after the bytes are removed.
+Treat the database and its journal files as sensitive and exclude them from
+ordinary backups. SQLite row scrubbing is not media sanitization. The store
+does not establish identity, add the review ceremony, configure either
+validator, or demonstrate private deployment.
+
+The operator's default input provider uses Classic's opt-in
+`getoutpointsnapshot` (Classic TRI #55), over the private authenticated
+loopback RPC already configured for the operator. This is not an independent
+tip source and does not reserve an output. It rejects wrong networks,
+mismatched tips, absent/reordered inputs and malformed data; the spend policy
+separately rejects reward outputs and pending spends and checks the exact fee.
+No browser bundle exposes the RPC. A patched Classic binary, independently
+trusted tip source, protected operator host and actual staging remain required.
+
+### Private operator startup check
+
+`wallet/private-operator-runtime.mjs` connects the private approval store and
+attempt journal to distinct Classic RPC endpoints. On a non-root service
+account, initialize the two databases once as described above, then put
+`operator.json` in a service-owned private directory. The file must be owned
+by that account, mode 0600, and not symlinked. It accepts these fields only:
+
+- `primary` and `validator`: each contains `port`, `username` and `password`.
+  Both ports are local loopback ports, must differ, and must use different
+  RPC passwords. The host operator must independently verify that the
+  validator is separately administered; two ports alone do not establish this.
+- `approvals` and `journal`: absolute paths to the distinct initialized
+  approval and attempt databases.
+- `maxFeeAtoms`: explicit positive atomic-unit fee limit as a decimal string.
+
+Run `node wallet/private-operator-runtime.mjs check /absolute/operator.json`
+to check store access and current agreement between the configured nodes.
+The command issues only read-only RPCs, never accepts a transaction, and
+does not certify staging, independence, address-index coverage, or release
+readiness. A trusted local host can import `openPrivateOperatorRuntime` to
+connect the operator after its own verified authentication and review
+ceremony. Never expose the returned trusted-host methods through a public API.
+
+The local restart rehearsal (`node --test wallet/private-operator-restart.test.mjs`)
+uses an actual operator subprocess and persistent approval/journal files with
+controlled loopback RPC responses only. It interrupts the subprocess after the
+test transport records the attempted send, then confirms that restarting the
+operator never sends it again. A simulated canonical receipt can be read and
+returns to unknown after a simulated reorg without restoring permission to send.
+This is not a native payment, a production server check, or a substitute for the
+host's actual identity and payment approval interface.

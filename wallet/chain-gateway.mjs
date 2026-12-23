@@ -49,7 +49,7 @@ const txHash = raw => createHash('sha256').update(createHash('sha256').update(Bu
 export function createChainGateway({ indexPort, classicPort, request = fetch }) {
     const portOK = port => Number.isInteger(port) && port >= 1 && port <= 65535;
     if (!portOK(indexPort) || !portOK(classicPort) || indexPort === classicPort)
-        throw Error('Configure separate loopback address-index adapter and Classic REST ports.');
+        throw Error('Configure separate loopback TRI7 index and Classic REST ports.');
     const upstream = async (port, path, type = json) => {
         const response = await request('http://127.0.0.1:' + port + path, {
             method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(4000)
@@ -112,6 +112,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const [indexPort, classicPort, listenPort] = process.argv.slice(2).map(Number);
     if (process.argv.length !== 5 || !Number.isInteger(listenPort) || listenPort < 1024 || listenPort > 65535 ||
         listenPort === indexPort || listenPort === classicPort)
-        throw Error('Usage: node wallet/chain-gateway.mjs <address-index adapter port> <Classic REST port> <staging listen port>');
+        throw Error('Usage: node wallet/chain-gateway.mjs <TRI7 REST port> <Classic REST port> <staging listen port>');
     createChainGateway({ indexPort, classicPort }).listen(listenPort, '127.0.0.1');
 }

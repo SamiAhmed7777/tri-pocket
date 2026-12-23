@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createNativeLab } from './native-lab.mjs';
 import { createLabGateway } from './testnet-gateway.mjs';
-import { derive, generate } from './keys.js';
+import { derive, generate, scriptFor } from './keys.js';
 import { discover } from './spend.js';
 const hash = bytes => createHash('sha256').update(bytes).digest();
 const txid = hex => hash(hash(Buffer.from(hex,'hex'))).reverse().toString('hex');
@@ -16,7 +16,7 @@ const lab=await createNativeLab({daemon:process.env.TRI_TESTNET_DAEMON,cli:proce
 let browser,gateway;
 try {
     // No native acceptance unless the build-only RPC and isolated identity work.
-    await lab.start();await lab.guard();
+    await lab.start({outpointSnapshot:true});await lab.guard();
     assert.equal(await lab.rpc('getblockcount'),0,'Expected a brand-new chain.');
     const version=(await lab.rpc('getinfo')).version;
     await lab.mine(24); // Native testnet coinbase maturity is ten blocks.
@@ -33,6 +33,7 @@ try {
     for(const dir of ['wallet','wallet-connected']){
         const code=readFileSync('dist/'+dir+'/app.js','utf8');
         assert(!code.includes('/rest/tx/send'));assert(!code.includes('/pocket-lab/identity'));
+        assert(!code.includes('getoutpointsnapshot'));
     }
     browser=await chromium.launch(process.env.TRI_CHROME?{executablePath:process.env.TRI_CHROME,args:['--disable-gpu']}:{channel:'chrome'});
     const page=await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
@@ -50,7 +51,23 @@ try {
     await page.getByText('Signed only. Not submitted.').waitFor();assert.equal(posts,0);
     const id=await page.inputValue('#receiptInput');assert(validId.test(id));
     const signed=await page.inputValue('#hex');assert.equal(txid(signed),id);
+    const fundedTx=await lab.rpc('getrawtransaction',funding,1);
+    const fundedOutput=fundedTx.vout.find(out=>out.scriptPubKey.addresses?.includes(address));
+    assert(fundedOutput);
+    const outpoint=funding+':'+fundedOutput.n;
+    const bestBlock=await lab.rpc('getbestblockhash'),txBytes=signed.length/2;
+    const snapshot=()=>lab.rpc('getoutpointsnapshot',[outpoint],txBytes,bestBlock);
+    const quote=await snapshot();
+    assert.deepEqual(quote,{chain:'test',bestBlock,minFeeAtoms:'100',inputs:[{
+        outpoint,script:Buffer.from(scriptFor(address,'test')).toString('hex'),atoms:'1500000',
+        unspent:true,pendingSpend:false,coinbase:false,coinstake:false,confirmations:1
+    }]});
+    await assert.rejects(lab.readMainnetOutpoints({outpoints:[outpoint],txBytes,bestBlock}),
+        /Classic did not verify the reviewed inputs/);
+    assert.equal(posts,0,'The operator reader must not relay testnet bytes.');
     await page.click('#submitTx');await page.getByText(/Testnet node accepted/).waitFor();assert.equal(posts,1);
+    assert.equal((await snapshot()).inputs[0].pendingSpend,true);
+    console.log('PASS: Pocket checked exact native testnet input and fee, refused it in the mainnet reader, and observed its pending spend');
     assert(await page.isHidden('#submitTx'));assert.equal(await page.inputValue('#hex'),'');
     await page.click('#checkReceipt');await page.getByText(/No verified block confirmation/).waitFor();
     const submitted=await lab.rpc('getrawtransaction',id,1);assert.equal(submitted.txid,id);assert.equal(submitted.hex,signed);
@@ -58,6 +75,8 @@ try {
     const value=(target)=>submitted.vout.filter(out=>out.scriptPubKey.addresses?.includes(target)).reduce((sum,out)=>sum+Math.round(out.value*1e6),0);
     assert.equal(submitted.vout.length,2);assert.equal(value(recipient),1250000);assert.equal(value(address),249900);assert.equal(1500000-value(recipient)-value(address),100);
     const inclusion=(await lab.mine(1))[0];await lab.mine(2);
+    await assert.rejects(lab.rpc('getoutpointsnapshot',[outpoint],txBytes,await lab.rpc('getbestblockhash')),
+        /Native fixture RPC failed/);
     const settled=await lab.rpc('getrawtransaction',id,1);assert.equal(settled.blockhash,inclusion);assert.equal(settled.confirmations,3);
     await page.click('#checkReceipt');await page.getByText(/3 testnet node-reported confirmation/).waitFor();
     assert.equal(await balance(recipient),1250000);assert.equal(await balance(address),249900);
