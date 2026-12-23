@@ -3,6 +3,7 @@ body { margin: 0; background: #101429; color: #f7f7ff; font: 15px/1.45 system-ui
 main { max-width: 440px; margin: auto; padding: 21px }
 header, nav { display: flex; align-items: center; gap: 10px }
 header img { flex: 0 0 auto; object-fit: contain }
+header img.lockup { height: 72px; width: auto; max-width: 100%; border-radius: 10px }
 header { font-size: 21px; font-weight: 750; letter-spacing: -.6px }
 small { margin-left: auto; font-size: 10px; letter-spacing: 2px; color: #ff8b75 }
 nav { margin-top: 22px; background: #212640; border-radius: 14px; padding: 4px }

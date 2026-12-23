@@ -28,7 +28,7 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(base + 'index.html');
     await page.getByText('Available offline').waitFor();
-    assert(await page.locator('header img').evaluate(img=>img.complete && img.naturalWidth===256));
+    assert(await page.locator('header img').evaluate(img=>img.complete && img.naturalWidth===2169));
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     const manifest = JSON.parse(readFileSync('dist/web/manifest.webmanifest'));
     assert.equal(manifest.display,'standalone');
@@ -44,7 +44,7 @@ try {
     const response = await page.reload();
     assert.equal(response.fromServiceWorker(), true);
     await page.getByText('Available offline').waitFor();
-    assert(await page.locator('header img').evaluate(img=>img.complete && img.naturalWidth===256));
+    assert(await page.locator('header img').evaluate(img=>img.complete && img.naturalWidth===2169));
     assert.equal(await page.inputValue('#address'), '');
     assert.equal(await page.locator('canvas').count(), 0);
     await page.click('#recover');

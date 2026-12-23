@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { scriptFor } from './keys.js';
 
 const files=new Map([['/index.html','text/html'],['/app.js','text/javascript'],
-    ['/style.css','text/css'],['/brand.png','image/png'],['/NOTICE.txt','text/plain'],
+    ['/style.css','text/css'],['/brand.png','image/png'],['/pocket-gray-outline.png','image/png'],['/NOTICE.txt','text/plain'],
     ['/GUIDE.md','text/plain']]);
 const limit=524288;
 async function readBounded(body,max=limit){
